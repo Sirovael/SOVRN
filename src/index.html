@@ -571,7 +571,7 @@ b.onclick=()=>{document.body.classList.remove('nosrch');setTimeout(()=>g('q').fo
 })();</script>
 <script id="homejs">(function(){const g=id=>document.getElementById(id);
 const p=document.createElement('div');p.id='homepg';
-const secs=['Your mixes','Top albums','Listening right now','Jump back in','Most listened of all time','Most saved'];
+const secs=['Your mixes','Top albums','Listening right now','Jump back in','Most listened of all time','Your favorites'];
 p.innerHTML='<h1>Your SOVRN</h1><canvas id="hv" width="1280" height="400"></canvas>'+secs.map((s,i)=>'<h2>'+s+'</h2><div class="hs" id="hs'+i+'">Nothing here yet</div>').join('');
 document.body.appendChild(p);
 function fav(){try{const f=JSON.parse(localStorage.getItem('sovrnFav')||'[]');const el=g('hs5');
@@ -712,7 +712,7 @@ const st=document.createElement('style');st.textContent='#homepg .hs{background:
 const KEY='sovrnLog';
 const rd=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}};
 const _p=window.play;
-window.play=function(i){try{const x=list[i];if(x&&x.url){const L=rd(KEY);L.push({title:x.title,artist:x.artist,thumb:x.thumb||'',url:x.url,source:x.source,album:x.album||''});if(L.length>3000)L.splice(0,L.length-3000);localStorage.setItem(KEY,JSON.stringify(L))}}catch(e){}return _p.apply(this,arguments)};
+window.play=function(i){try{const x=list[i];if(x&&x.url){const L=rd(KEY);L.push({ts:Date.now(),title:x.title,artist:x.artist,thumb:x.thumb||'',url:x.url,source:x.source,album:x.album||''});if(L.length>3000)L.splice(0,L.length-3000);localStorage.setItem(KEY,JSON.stringify(L))}}catch(e){}return _p.apply(this,arguments)};
 const g=id=>document.getElementById(id);
 function card(name,sub,thumb,fn){const d=document.createElement('div');d.className='hc';d.innerHTML='<div class="cv"></div><div class="nm"></div><div class="sb"></div>';const cv=d.querySelector('.cv');if(thumb)cv.style.backgroundImage='url("'+thumb+'")';else cv.textContent='♫';d.querySelector('.nm').textContent=name;d.querySelector('.sb').textContent=sub||'';d.onclick=fn;return d}
 function fill(id,cards,empty){const el=g(id);if(!el)return;el.innerHTML='';if(!cards.length){const n=document.createElement('div');n.className='hnote';n.textContent=empty;el.appendChild(n);return}const r=document.createElement('div');r.className='hrow';cards.forEach(c=>r.appendChild(c));el.appendChild(r)}
@@ -738,7 +738,7 @@ fill('hs2',cur?[card(cur.title,cur.artist+' · you',cur.thumb,()=>{})]:[],'Nothi
 const seen=new Set(),rec=[];for(let i=L.length-1;i>=0&&rec.length<15;i--){if(seen.has(L[i].url))continue;seen.add(L[i].url);rec.push(L[i])}
 fill('hs3',rec.map((x,i)=>card(x.title,x.artist,x.thumb,()=>playList(rec,i))),'Songs you play will show up here.');
 // most listened
-const ml=U.slice().sort((a,b)=>b.n-a.n).slice(0,15);
+const ml=uniq(L.filter(x=>x&&x.ts)).sort((a,b)=>b.n-a.n).slice(0,15);
 fill('hs4',ml.map((x,i)=>card(x.title,x.artist+' · '+x.n+'x',x.thumb,()=>playList(ml,i))),'Your most played songs in SOVRN will show here.');
 // saved
 const sv=F.filter(x=>x&&x.url);
@@ -967,7 +967,7 @@ function inject(){const el=document.getElementById('hs0');if(!el||!D||!D.mixes||
 function note(id,t){const el=document.getElementById(id);if(!el||el.dataset.priv==='1')return;el.dataset.priv='1';el.innerHTML='<div class="hnote">'+t+'</div>'}
 function applyPriv(){if(!priv())return;note('hs2','Private listening is on. What you play is not shown here.');note('hs4','Private listening is on. Your most played songs are hidden.')}
 const _h=window.hrender;window.hrender=function(){['hs2','hs4'].forEach(id=>{const e=document.getElementById(id);if(e)delete e.dataset.priv});const r=_h&&_h.apply(this,arguments);try{inject();applyPriv()}catch(e){}return r};
-function addSetting(){const sp=document.getElementById('sp');if(!sp||document.getElementById('opriv'))return;const r=document.createElement('div');r.className='sr';const s=document.createElement('span');s.textContent='Private listening';const sw=document.createElement('div');sw.className='sw2'+(priv()?' on':'');sw.id='opriv';sw.title='Hide your songs from Most listened and Listening right now';sw.onclick=()=>{const on=!priv();localStorage.setItem(PK,on?'1':'0');sw.classList.toggle('on',on);if(on)applyPriv()};r.appendChild(s);r.appendChild(sw);sp.appendChild(r)}
+function addSetting(){const sp=document.getElementById('sp');if(!sp||document.getElementById('opriv'))return;const r=document.createElement('div');r.className='sr';const s=document.createElement('span');s.textContent='Private listening';const sw=document.createElement('div');sw.className='sw2'+(priv()?' on':'');sw.id='opriv';sw.title='Hide your songs from Most listened and Listening right now';sw.onclick=()=>{const on=!priv();localStorage.setItem(PK,on?'1':'0');sw.classList.toggle('on',on);try{if(window.hrender)window.hrender();else if(on)applyPriv()}catch(e){}};r.appendChild(s);r.appendChild(sw);sp.appendChild(r)}
 localStorage.removeItem('sovrnDisc');
 setTimeout(()=>{addSetting();const L=rd('sovrnLog','[]');if(!D||Date.now()-D.ts>6*3600e3||L.length-(D.n||0)>=10)build();else inject()},2500);
 setInterval(()=>{const L=rd('sovrnLog','[]');if(!busy&&(!D||L.length-(D.n||0)>=10))build()},60000);

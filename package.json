@@ -2,5 +2,11 @@
   "name": "sovrn",
   "version": "1.0.0",
   "main": "src/main.js",
-  "scripts": {"start": "electron ."}
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^41.7.1"
+  },
+  "description": "SOVRN, a free music player. No ads, no subscriptions, no tracking."
 }
