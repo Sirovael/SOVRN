@@ -327,9 +327,9 @@ function seek(t){t=Math.max(0,Math.floor(t));direct=false;off=t;au.src=base+'&t=
 au.onloadedmetadata=()=>{if(!dur&&isFinite(au.duration)&&au.duration>0)dur=au.duration};
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
 let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(go,400)};$('s').onchange=go;
-async function go(){const q=$('q').value.trim(),r=$('res');if(!q){r.style.display='none';$('lyr').style.display='';return}
+let _gs=0;async function go(){const my=++_gs;const q=$('q').value.trim(),r=$('res');if(!q){r.style.display='none';$('lyr').style.display='';return}
  r.style.display='block';$('lyr').style.display='none';r.textContent='Searching...';
- list=await ipcRenderer.invoke('search',q,$('s').value);
+ const _r=await ipcRenderer.invoke('search',q,$('s').value);if(my!==_gs)return;list=_r;
  r.innerHTML='';list.forEach((x,i)=>{const d=document.createElement('div');d.className='row';try{if(typeof x!=='undefined'&&x&&x.url)d._t=x}catch(e){}
   d.innerHTML=(x.thumb?'<img src="'+x.thumb+'">':'')+'<div><div class="n"></div><small></small></div>';
   d.querySelector('.n').textContent=x.title;d.querySelector('small').textContent=x.artist+' · '+x.source;
@@ -1358,4 +1358,17 @@ bar.querySelectorAll('i').forEach((x,i)=>{x.style.animationDelay=(i*.09)+'s';x.s
 const st=document.createElement('div');st.className='cxst';st.innerHTML='<i></i><span>Building SOVRN</span>';t.appendChild(st);
 setInterval(()=>{if(!c.isConnected||!c.offsetParent)return;const e=document.createElement('span');e.className='cxnote';e.textContent=Math.random()<.5?'♪':'♫';e.style.left=(60+Math.random()*35)+'%';e.style.top=(55+Math.random()*35)+'%';e.style.animationDuration=(3+Math.random()*2)+'s';c.appendChild(e);e.addEventListener('animationend',()=>e.remove())},700);
 })();</script>
+<script id="updjs">(function(){const {ipcRenderer}=require('electron');
+const cmp=(a,b)=>{a=a.split('.').map(Number);b=b.split('.').map(Number);for(let i=0;i<3;i++){if((a[i]||0)>(b[i]||0))return 1;if((a[i]||0)<(b[i]||0))return -1}return 0};
+let last=null;
+async function check(manual){const r=await ipcRenderer.invoke('upd-check');last=r;const st=document.getElementById('updst'),b=document.getElementById('updbtn');
+if(r.err||!r.tag){if(st)st.textContent='Updates: could not check';if(b)b.textContent='Check';return}
+const nw=cmp(r.tag,r.cur)>0;if(st)st.textContent=nw?('Update '+r.tag+' available'):('Up to date ('+r.cur+')');if(b)b.textContent=nw?'Download':'Check';
+if(nw&&!manual&&localStorage.getItem('sovrnUpdSeen')!==r.tag){localStorage.setItem('sovrnUpdSeen',r.tag);toast(r)}}
+function toast(r){try{new Notification('SOVRN update available',{body:'Version '+r.tag+' is out. Open settings to download it.'})}catch(e){}
+const t=document.createElement('div');t.textContent='SOVRN '+r.tag+' is out. Click to download.';t.style.cssText='position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 18px;border-radius:14px;background:rgba(20,20,28,.85);color:#fff;font-size:13px;border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(18px);cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.4)';t.onclick=()=>{ipcRenderer.invoke('upd-open',r.url);t.remove()};document.body.appendChild(t);setTimeout(()=>t.remove(),12000)}
+function addRow(){const sp=document.getElementById('sp');if(!sp||document.getElementById('updbtn'))return;
+const r=document.createElement('div');r.className='sr';const s=document.createElement('span');s.id='updst';s.textContent='Updates';const b=document.createElement('button');b.id='updbtn';b.textContent='Check';b.style.cssText='padding:6px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;cursor:pointer';
+b.onclick=async()=>{if(last&&last.tag&&cmp(last.tag,last.cur)>0){ipcRenderer.invoke('upd-open',last.url);return}b.textContent='Checking...';await check(true)};r.appendChild(s);r.appendChild(b);sp.appendChild(r);if(last)check(true)}
+setInterval(addRow,1500);setTimeout(()=>check(false),5000);setInterval(()=>check(false),6*3600e3)})();</script>
 </body></html>

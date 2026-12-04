@@ -259,3 +259,4 @@ ipcMain.handle('radio', async (e, id) => { try { if (!/^[\w-]{11}$/.test(id || '
     for (const k in o) walk(o[k]); };
   walk(j); const s = new Set(); return out.filter(x => !s.has(x.url) && s.add(x.url));
 } catch (err) { return []; } });
+;(()=>{const E=require('electron');E.ipcMain.handle('upd-check',async()=>{const cur=E.app.getVersion();try{const r=await fetch('https://api.github.com/repos/Sirovael/SOVRN/releases/latest',{headers:{'User-Agent':'SOVRN','Accept':'application/vnd.github+json'}});const j=await r.json();return {cur,tag:String(j.tag_name||'').replace(/^v/,''),url:j.html_url||'https://github.com/Sirovael/SOVRN/releases'}}catch(e){return {cur,err:String(e)}}});E.ipcMain.handle('upd-open',(e,u)=>{if(/^https:\/\/github\.com\//.test(u))E.shell.openExternal(u)})})();
