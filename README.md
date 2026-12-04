@@ -9,6 +9,7 @@
 <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux">
 <img src="https://img.shields.io/badge/ads-none-8b5cf6?style=for-the-badge&labelColor=140b26" alt="No ads">
 <img src="https://img.shields.io/badge/tracking-zero-ec4899?style=for-the-badge&labelColor=140b26" alt="No tracking">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-8b5cf6?style=for-the-badge&labelColor=140b26" alt="GPL-3.0"></a>
 </p>
 
 ### A free music player that answers only to you.
@@ -208,5 +209,11 @@ Still stuck? [Open an issue](https://github.com/Sirovael/SOVRN/issues).
 Made in Scotland by **[Sirovael](https://github.com/Sirovael)** ✦ Your music. Your device. Your choice.
 
 </div>
+
+## 📜 License
+
+SOVRN is free and open source under the [GNU GPL v3](LICENSE). You can read, change and share the code. If you share a changed version, it has to stay free and open source under the same license, so nobody can turn SOVRN into a closed app with ads or paywalls.
+
+Want to help? Fork the repo, make your change and open a pull request.
 
 <img src="assets/footer.svg" width="100%" alt="Made in Scotland">
