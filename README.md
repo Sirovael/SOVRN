@@ -210,6 +210,19 @@ Made in Scotland by **[Sirovael](https://github.com/Sirovael)** ✦ Your music. 
 
 </div>
 
+## ✍️ Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [Sirovael](https://github.com/Sirovael)
+- Approvers: [Sirovael](https://github.com/Sirovael)
+
+Windows installers are built from this repository by GitHub Actions. Only builds made that way are signed.
+
+### Privacy policy
+
+SOVRN does not collect or send any personal data. It only connects to the music, lyrics and artwork services you search or play from, and to GitHub to check for new versions. Your library, history and settings stay on your computer.
+
 ## 📜 License
 
 SOVRN is free and open source under the [GNU GPL v3](LICENSE). You can read, change and share the code. If you share a changed version, it has to stay free and open source under the same license, so nobody can turn SOVRN into a closed app with ads or paywalls.
