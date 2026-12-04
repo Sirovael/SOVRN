@@ -29,6 +29,8 @@ Search six music sources at once, play anything, read the lyrics as they're sung
 
 <img src="assets/features.svg" width="100%" alt="SOVRN features">
 
+<img src="assets/sources.svg" width="100%" alt="Six sources, one search">
+
 <details open>
 <summary><b>🎧 Playing music</b></summary>
 
@@ -90,6 +92,28 @@ Search six music sources at once, play anything, read the lyrics as they're sung
 - Sleep timer, adjustable interface size and keyboard shortcuts.
 
 </details>
+
+<img src="assets/divider.svg" width="100%">
+
+## 🎬 A closer look
+
+### 🌌 Seven living visualizers
+
+<img src="assets/visualizers.svg" width="100%" alt="Visualizers">
+
+Every visualizer listens to the bass and moves with the beat. Pick one in Settings.
+
+### 🎤 Lyrics that follow along
+
+<img src="assets/lyrics.svg" width="100%" alt="Synced lyrics">
+
+Timed lyrics from five sources, lit up line by line. Click a line to jump there.
+
+### 🎚️ Shape your sound
+
+<img src="assets/eq.svg" width="100%" alt="Equalizer">
+
+Ten bands, eight presets, your own Custom curve, plus speed and pitch like a record.
 
 <img src="assets/divider.svg" width="100%">
 
@@ -184,3 +208,5 @@ Still stuck? [Open an issue](https://github.com/Sirovael/SOVRN/issues).
 Made in Scotland by **[Sirovael](https://github.com/Sirovael)** ✦ Your music. Your device. Your choice.
 
 </div>
+
+<img src="assets/footer.svg" width="100%" alt="Made in Scotland">
