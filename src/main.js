@@ -1,0 +1,260 @@
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage } = require('electron');
+const { spawn, execFile } = require('child_process');
+const http = require('http');
+require('https').globalAgent = new (require('https').Agent)({ keepAlive: true, maxSockets: 16 });
+const path = require('path');
+const os = require('os');
+app.commandLine.appendSwitch('enable-features', 'MediaSessionService,HardwareMediaKeyHandling');
+app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+const PORT = 47822;
+process.on('uncaughtException', () => {});
+process.on('unhandledRejection', () => {});
+if (!app.requestSingleInstanceLock()) app.quit();
+const FMT = 'bestaudio[ext=webm]/bestaudio';
+const cache = new Map();
+const fs = require('fs');
+const CF = path.join(os.homedir(), '.cache', 'sovrn-info.json');
+let disk = {}; try { disk = JSON.parse(fs.readFileSync(CF, 'utf8')); } catch (e) {}
+let svT = 0;
+function saveDisk() { clearTimeout(svT); svT = setTimeout(() => { try { fs.mkdirSync(path.dirname(CF), { recursive: true }); fs.writeFileSync(CF, JSON.stringify(disk)); } catch (e) {} }, 500); }
+const DTTL = 5 * 3600 * 1000;
+let _wq=[],_wr=0;
+function warm(urls){for(const u of urls||[]){if(u&&!cache.has(u)&&!(disk[u]&&Date.now()-disk[u].at<DTTL))_wq.push(u)}_wpump()}
+function _wpump(){while(_wr<4&&_wq.length){const u=_wq.shift();_wr++;getInfo(u).catch(()=>{}).finally(()=>{_wr--;_wpump()})}}
+ipcMain.handle('warm',(e,urls)=>{warm(Array.isArray(urls)?urls:[urls]);return 1});
+
+function getInfo(u) {
+  const c = cache.get(u);
+  if (c && Date.now() - c.at < 15 * 60 * 1000) return c.p;
+  const d = disk[u];
+  if (d && Date.now() - d.at < DTTL) { const pd = Promise.resolve(d.info); cache.set(u, { at: Date.now(), p: pd }); return pd; }
+  const p = new Promise((resolve, reject) => {
+    execFile('yt-dlp', ['-q', '--no-playlist', '--no-warnings', '--no-check-formats', '--no-cache-dir', '-f', FMT, '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (err, out) => {
+      if (err) { cache.delete(u); return reject(err); }
+      try { const j = JSON.parse(out); const slim = { url: j.url, duration: j.duration, protocol: j.protocol, http_headers: j.http_headers }; disk[u] = { at: Date.now(), info: slim }; saveDisk(); resolve(slim); } catch (e) { cache.delete(u); reject(e); }
+    });
+  });
+  cache.set(u, { at: Date.now(), p });
+  return p;
+}
+const vcache = new Map();
+function getVInfo(u, h, f) {
+  const k = u + '|' + h + '|' + f;
+  const c = vcache.get(k);
+  if (c && Date.now() - c.at < 15 * 60 * 1000) return c.p;
+  const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
+  const p = new Promise((ok, bad) => execFile('yt-dlp', ['-q', '--no-playlist', '--no-warnings', '-f', fmt + '/bv*/b', '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (e, out) => {
+    if (e) { vcache.delete(k); return bad(e); }
+    try { const j = JSON.parse(out); ok({ url: j.url, http_headers: j.http_headers, protocol: j.protocol }); } catch (x) { vcache.delete(k); bad(x); }
+  }));
+  vcache.set(k, { at: Date.now(), p });
+  return p;
+}
+function pipeV(res, u, h, f) {
+  const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
+  const yp = spawn('yt-dlp', ['-q', '--no-warnings', '--no-playlist', '-f', fmt + '[vcodec^=avc1]/' + fmt + '/bv*', '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  res.writeHead(200, { 'Content-Type': 'video/mp4' });
+  const ff = spawn('ffmpeg', ['-v', 'quiet', '-i', 'pipe:0', '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1'], { stdio: ['pipe', 'pipe', 'ignore'] });
+  yp.stdout.pipe(ff.stdin);
+  ff.stdin.on('error', () => {});
+  ff.stdout.pipe(res);
+  yp.on('error', () => { try { res.end(); } catch (e) {} });
+  ff.on('error', () => { try { res.end(); } catch (e) {} });
+  res.on('close', () => { try { process.kill(-yp.pid); } catch (e) { try { yp.kill(); } catch (e2) {} } try { ff.kill(); } catch (e) {} });
+}
+function vproxy(req, res, info, vu, vh, vf) {
+  const h = Object.assign({}, info.http_headers || {});
+  if (req.headers.range) h.Range = req.headers.range;
+  let cur = null;
+  const go = (u2, n) => {
+    const mod = u2.startsWith('https') ? require('https') : require('http');
+    cur = mod.get(u2, { headers: h }, up => {
+      if (up.statusCode >= 300 && up.statusCode < 400 && up.headers.location && n < 5) { up.resume(); return go(new URL(up.headers.location, u2).href, n + 1); }
+      if (up.statusCode >= 400) { up.resume(); return pipeV(res, vu, vh, vf); }
+      const oh = {};
+      for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (up.headers[k]) oh[k] = up.headers[k];
+      res.writeHead(up.statusCode, oh); up.pipe(res);
+    });
+    cur.on('error', () => { try { res.end(); } catch (e) {} });
+  };
+  go(info.url, 0);
+  res.on('close', () => { try { cur.destroy(); } catch (e) {} });
+}
+http.createServer(async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  const url = new URL(req.url, 'http://x');
+  const u = url.searchParams.get('u');
+  if (!u) { res.writeHead(400); return res.end(); }
+  if (url.pathname === '/vi') {
+    getVInfo(u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0).catch(() => {});
+    res.writeHead(204); return res.end();
+  }
+  if (url.pathname === '/v') {
+    getVInfo(u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0).then(info => {
+      if (!info.url || !/^https?$/.test(info.protocol || '')) { res.writeHead(415); return res.end(); }
+      vproxy(req, res, info, u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0);
+    }).catch(() => { res.writeHead(500); res.end(); });
+    return;
+  }
+  try {
+    const info = await getInfo(u);
+    if (url.pathname === '/i') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ duration: info.duration || 0, direct: !!info.url && /^https?$/.test(info.protocol || '') }));
+    }
+    if (info.url && /^https?$/.test(info.protocol || '') && !url.searchParams.get('t')) {
+      const h = Object.assign({}, info.http_headers || {});
+      if (req.headers.range) h.Range = req.headers.range;
+      let cur = null;
+      const go = (u2, n) => {
+        const mod = u2.startsWith('https') ? require('https') : require('http');
+        cur = mod.get(u2, { headers: h }, up => {
+          if (up.statusCode >= 300 && up.statusCode < 400 && up.headers.location && n < 5) { up.resume(); return go(new URL(up.headers.location, u2).href, n + 1); }
+          if (up.statusCode >= 400) {
+            up.resume();
+            try { delete disk[u]; cache.delete(u); } catch (e) {}
+            res.writeHead(200, { 'Content-Type': 'audio/webm' });
+            const yp = spawn('yt-dlp', ['-q', '--no-warnings', '--no-playlist', '-f', FMT, '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+            yp.stdout.pipe(res);
+            res.on('close', () => { try { process.kill(-yp.pid); } catch (e) {} });
+            return;
+          }
+          const oh = {};
+          for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (up.headers[k]) oh[k] = up.headers[k];
+          res.writeHead(up.statusCode, oh); up.pipe(res);
+        });
+        cur.on('error', () => { try { res.end(); } catch (e) {} });
+      };
+      go(info.url, 0);
+      res.on('close', () => { try { cur.destroy(); } catch (e) {} });
+      return;
+    }
+    const t = Math.max(0, Number(url.searchParams.get('t')) || 0);
+    const hdrs = Object.entries(info.http_headers || {}).map(([k, v]) => k + ': ' + v).join('\r\n') + '\r\n';
+    const args = ['-loglevel', 'quiet', '-headers', hdrs];
+    if (t > 0) args.push('-ss', String(t));
+    args.push('-i', info.url, '-vn', '-c:a', 'libopus', '-b:a', '128k', '-f', 'webm', 'pipe:1');
+    res.writeHead(200, { 'Content-Type': 'audio/webm' });
+    const p = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+    p.stdout.pipe(res);
+    res.on('close', () => { try { process.kill(-p.pid); } catch (e) {} });
+  } catch (e) { res.writeHead(500); res.end(); }
+}).listen(PORT, '127.0.0.1');
+ipcMain.handle('import-pl', async (e, link) => {
+  try {
+    link = String(link || '').trim();
+    if (/spotify\.com\/playlist\//.test(link)) {
+      const id = (link.match(/playlist\/([A-Za-z0-9]+)/) || [])[1];
+      const html = await (await fetch('https://open.spotify.com/embed/playlist/' + id, { headers: { 'user-agent': 'Mozilla/5.0' } })).text();
+      const j = JSON.parse(html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)[1]);
+      const ent = j.props.pageProps.state.data.entity;
+      const src = (ent.trackList || []).slice(0, 100);
+      const tracks = [];
+      const S = require('./search.js');
+      for (let i = 0; i < src.length; i += 5) {
+        const part = await Promise.all(src.slice(i, i + 5).map(t => S.search((t.title || '') + ' ' + (t.subtitle || ''), 'YouTube Music').then(r => r && r[0]).catch(() => null)));
+        part.forEach(r => { if (r && r.url) tracks.push({ title: r.title, artist: r.artist, thumb: r.thumb, url: r.url, source: r.source }); });
+      }
+      try { warm(tracks.map(t => t.url)); } catch (e) {} return { ok: true, name: ent.name || 'Spotify playlist', total: src.length, tracks };
+    }
+    if (/youtube\.com|youtu\.be/.test(link)) {
+      const out = await new Promise((ok, bad) => execFile('yt-dlp', ['-q', '--no-warnings', '--flat-playlist', '-J', link], { maxBuffer: 128 * 1024 * 1024, timeout: 90000 }, (er, o) => er ? bad(er) : ok(o)));
+      const j = JSON.parse(out);
+      const tracks = (j.entries || []).filter(x => x && x.id).map(x => ({ title: x.title, artist: (x.uploader || x.channel || '').replace(/ - Topic$/, ''), thumb: 'https://i.ytimg.com/vi/' + x.id + '/mqdefault.jpg', url: 'https://www.youtube.com/watch?v=' + x.id, source: 'YouTube' }));
+      return { ok: true, name: j.title || 'YouTube playlist', total: tracks.length, tracks };
+    }
+    return { ok: false, error: 'Use a Spotify or YouTube playlist link' };
+  } catch (er) { return { ok: false, error: String(er.message || er).slice(0, 120) }; }
+});
+ipcMain.handle('cache-stats', () => ({ n: Object.keys(disk).length }));
+ipcMain.handle('cache-clear', () => { disk = {}; cache.clear(); saveDisk(); return 1; });
+ipcMain.handle('artist-img', async (e, name) => {
+  try {
+    const r = await fetch('https://music.youtube.com/youtubei/v1/search?prettyPrint=false', { method: 'POST', headers: { 'content-type': 'application/json', 'origin': 'https://music.youtube.com' },
+      body: JSON.stringify({ context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20241127.01.00', hl: 'en' } }, query: String(name), params: 'EgWKAQIgAWoKEAkQChAFEAMQBA==' }) });
+    const j = await r.json();
+    const find = o => { if (!o || typeof o !== 'object') return null;
+      const li = o.musicResponsiveListItemRenderer;
+      if (li && JSON.stringify(li.navigationEndpoint || {}).includes('MUSIC_PAGE_TYPE_ARTIST')) {
+        const t = li.thumbnail && li.thumbnail.musicThumbnailRenderer && li.thumbnail.musicThumbnailRenderer.thumbnail.thumbnails;
+        if (t && t.length) return t[t.length - 1].url; }
+      for (const k in o) { const x = find(o[k]); if (x) return x; } return null; };
+    const u = find(j);
+    return u ? u.replace(/=w\d+-h\d+[^"]*$/, '=w512-h512-l90-rj') : '';
+  } catch (err) { return ''; }
+});
+const scache = new Map();
+// extra lyrics sources
+const lyrClean=s=>(s||'').replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+(ft\.?|feat\.?|featuring)\s.*$/i,'').replace(/\s*-\s*topic$/i,'').trim();
+const lyrGet=async(u,o={})=>{const r=await fetch(u,{...o,signal:AbortSignal.timeout(7000),headers:{'User-Agent':'Mozilla/5.0',...(o.headers||{})}});if(!r.ok)throw 0;return r};
+const isLrc=s=>/\[\d+:\d+/.test(s||'');
+async function lyrLrclibGet(a,t){const j=await (await lyrGet('https://lrclib.net/api/get?artist_name='+encodeURIComponent(a)+'&track_name='+encodeURIComponent(t))).json();if(j.syncedLyrics)return{synced:j.syncedLyrics};if(j.plainLyrics)return{plain:j.plainLyrics};throw 0}
+async function lyrNetease(a,t){const h={headers:{Referer:'https://music.163.com'}};const s=await (await lyrGet('https://music.163.com/api/search/get?type=1&limit=5&s='+encodeURIComponent(a+' '+t),h)).json();const id=s&&s.result&&s.result.songs&&s.result.songs[0]&&s.result.songs[0].id;if(!id)throw 0;const l=await (await lyrGet('https://music.163.com/api/song/lyric?lv=1&kv=1&tv=-1&id='+id,h)).json();const x=l&&l.lrc&&l.lrc.lyric;if(!x)throw 0;return isLrc(x)?{synced:x}:{plain:x}}
+async function lyrKugou(a,t){const s=await (await lyrGet('https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword='+encodeURIComponent(a+' - '+t))).json();const c=s&&s.candidates&&s.candidates[0];if(!c)throw 0;const d=await (await lyrGet('https://lyrics.kugou.com/download?ver=1&client=pc&fmt=lrc&charset=utf8&id='+c.id+'&accesskey='+c.accesskey)).json();if(!d.content)throw 0;const x=Buffer.from(d.content,'base64').toString('utf8');return isLrc(x)?{synced:x}:{plain:x}}
+async function lyrOvh(a,t){const j=await (await lyrGet('https://api.lyrics.ovh/v1/'+encodeURIComponent(a)+'/'+encodeURIComponent(t))).json();if(!j.lyrics)throw 0;return{plain:j.lyrics}}
+async function lyrGenius(a,t){const s=await (await lyrGet('https://genius.com/api/search/song?per_page=5&q='+encodeURIComponent(a+' '+t))).json();const hits=(s&&s.response&&s.response.sections&&s.response.sections[0]&&s.response.sections[0].hits)||[];const h=hits.find(x=>x.result&&x.result.url&&x.result.lyrics_state==='complete')||hits[0];if(!h||!h.result||!h.result.url)throw 0;const html=await (await lyrGet(h.result.url)).text();const out=[];const parts=html.split('data-lyrics-container="true"');for(let i=1;i<parts.length;i++){let p=parts[i];p=p.slice(p.indexOf('>')+1);let d=1,j=0,mm;const re=/<(\/?)div\b[^>]*>/g;while((mm=re.exec(p))){d+=mm[1]?-1:1;if(d===0){j=mm.index;break}}out.push(j?p.slice(0,j):p)}if(!out.length)throw 0;let x=out.join('\n').replace(/<div[^>]*data-exclude-from-selection[^>]*>[\s\S]*?<\/div>/gi,'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&#x([0-9a-f]+);/gi,(q,c)=>String.fromCodePoint(parseInt(c,16))).replace(/&#(\d+);/g,(q,c)=>String.fromCodePoint(+c)).replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').replace(/&lt;|&gt;|[<>]/g,'').replace(/\n{3,}/g,'\n\n').trim();if(x.length<20)throw 0;return{plain:x}}
+const lyrFind=((h)=>h)(async(e,q)=>{const a=lyrClean(q.artist),t=lyrClean(q.title);const res=await Promise.allSettled([lyrLrclibGet,lyrNetease,lyrKugou,lyrGenius,lyrOvh].map(f=>f(a,t)));const ok=res.filter(r=>r.status==='fulfilled').map(r=>r.value);return ok.find(o=>o.synced)||(()=>{const p=ok.find(o=>o.plain);return p?{plain:p.plain.replace(/[<>]/g,'')}:null})()});
+async function lyrLrclibSearch(a,t){const r=await (await lyrGet('https://lrclib.net/api/search?q='+encodeURIComponent(a+' '+t))).json();const x=(r||[]).find(e=>e.syncedLyrics)||(r||[])[0];if(x&&x.syncedLyrics)return{synced:x.syncedLyrics};if(x&&x.plainLyrics)return{plain:x.plainLyrics.replace(/[<>]/g,'')};throw 0}
+ipcMain.handle('lyrics',async(e,q)=>{let r=null;try{r=await lyrFind(e,q)}catch(x){}if(r&&r.synced)return r;
+ try{const S=require('./search.js');const oa=lyrClean(q.artist).replace(/\s*-\s*topic$/i,''),ot=lyrClean(q.title);
+  const res=await S.search((ot+' '+oa).trim(),'YouTube Music');
+  for(const x of (res||[]).slice(0,2)){if(!x||!x.title)continue;const na=lyrClean(x.artist||''),nt=lyrClean(x.title);
+   if(na.toLowerCase()===oa.toLowerCase()&&nt.toLowerCase()===ot.toLowerCase())continue;
+   const s=await lyrLrclibSearch(na,nt).catch(()=>null);if(s&&s.synced)return s;
+   const f=await lyrFind(e,{artist:na,title:nt}).catch(()=>null);if(f&&f.synced)return f;
+   if(!r)r=s||f}}catch(x){}
+ return r});
+ipcMain.handle('search', (e, q, s) => {
+  const k = s + '|' + q;
+  const c = scache.get(k);
+  if (c && Date.now() - c.at < 10 * 60 * 1000) return c.r;
+  return require('./search.js').search(q, s).catch(() => []).then(r => {
+    if (r && r.length) { scache.set(k, { at: Date.now(), r }); try { warm(r.slice(0, 10).map(x => x.url)); } catch (e) {} }
+    try { (r || []).slice(0, 6).forEach(x => { if (x && x.url) getInfo(x.url).catch(() => {}); }); } catch (x) {}
+    return r;
+  });
+});
+ipcMain.handle('theme', () => new Promise(r => {
+  if (process.platform !== 'linux') { try { const c = require('electron').systemPreferences.getAccentColor(); return r({ accent: '#' + c.slice(0, 6) }); } catch (e) { return r(null); } }
+  const code = "import sys,json,os;h=os.path.expanduser('~/jarvis');sys.path.insert(0,h);os.chdir(h);import jarvis_theme;print(json.dumps(jarvis_theme.load_colors()))";
+  execFile(os.homedir() + '/jarvis/venv/bin/python', ['-c', code], { timeout: 5000 }, (err, out) => { try { r(JSON.parse(out)); } catch (e) { r(null); } });
+}));
+let tray, win;
+app.whenReady().then(() => {
+  const w = new BrowserWindow({ width: 900, height: 640, title: 'SOVRN', ...(process.platform === 'win32' ? { backgroundMaterial: 'acrylic', backgroundColor: '#00000000' } : process.platform === 'darwin' ? { vibrancy: 'under-window', transparent: true, backgroundColor: '#00000000' } : { transparent: true, backgroundColor: '#00000000' }), autoHideMenuBar: true,
+    icon: path.join(__dirname, 'sovrn-icon.png'), webPreferences: { nodeIntegration: true, contextIsolation: false } });
+  w.loadFile(path.join(__dirname, 'index.html'));
+  win = w;
+  w.on('close', e => { if (!app.isQuitting) { e.preventDefault(); w.hide(); } });
+  const show = () => { if (w.isMinimized()) w.restore(); w.show(); w.focus(); };
+  const cmd = c => w.webContents.send('tray', c);
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'sovrn-icon.png')).resize({ width: 22, height: 22 }));
+  tray.setToolTip('SOVRN');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Show SOVRN', click: show },
+    { label: 'Hide SOVRN', click: () => w.hide() },
+    { type: 'separator' },
+    { label: 'Play / Pause', click: () => cmd('pp') },
+    { label: 'Next', click: () => cmd('next') },
+    { label: 'Previous', click: () => cmd('prev') },
+    { label: 'Mute / Unmute', click: () => cmd('mute') },
+    { type: 'separator' },
+    { label: 'Quit SOVRN', click: () => { app.isQuitting = true; app.quit(); } }
+  ]));
+  tray.on('click', () => w.isVisible() ? w.hide() : show());
+  app.on('second-instance', show);
+});
+app.on('before-quit', () => { app.isQuitting = true; });
+app.on('window-all-closed', () => app.quit());
+ipcMain.handle('radio', async (e, id) => { try { if (!/^[\w-]{11}$/.test(id || '')) return [];
+  const r = await fetch('https://music.youtube.com/youtubei/v1/next?prettyPrint=false', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { 'content-type': 'application/json', 'origin': 'https://music.youtube.com', 'user-agent': 'Mozilla/5.0' },
+    body: JSON.stringify({ context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20241127.01.00', hl: 'en' } }, videoId: id, playlistId: 'RDAMVM' + id, isAudioOnly: true }) });
+  const j = await r.json(); const out = [];
+  const walk = o => { if (!o || typeof o !== 'object') return; const p = o.playlistPanelVideoRenderer;
+    if (p && p.videoId) { const th = (p.thumbnail && p.thumbnail.thumbnails) || []; const by = (p.longBylineText || p.shortBylineText || {}).runs || [];
+      const lt = (((p.lengthText || {}).runs || [{}])[0] || {}).text || ''; const m = lt.match(/^(?:(\d+):)?(\d+):(\d+)$/);
+      out.push({ title: (((p.title || {}).runs || [{}])[0] || {}).text || '', artist: (by[0] || {}).text || '', album: '', thumb: th.length ? th[th.length - 1].url : '',
+        url: 'https://www.youtube.com/watch?v=' + p.videoId, source: 'YouTube Music', duration: m ? (+m[1] || 0) * 3600 + (+m[2]) * 60 + (+m[3]) : 0 }); return; }
+    for (const k in o) walk(o[k]); };
+  walk(j); const s = new Set(); return out.filter(x => !s.has(x.url) && s.add(x.url));
+} catch (err) { return []; } });
