@@ -1371,4 +1371,5 @@ function addRow(){const sp=document.getElementById('sp');if(!sp||document.getEle
 const r=document.createElement('div');r.className='sr';const s=document.createElement('span');s.id='updst';s.textContent='Updates';const b=document.createElement('button');b.id='updbtn';b.textContent='Check';b.style.cssText='padding:6px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;cursor:pointer';
 b.onclick=async()=>{if(last&&last.tag&&cmp(last.tag,last.cur)>0){ipcRenderer.invoke('upd-open',last.url);return}b.textContent='Checking...';await check(true)};r.appendChild(s);r.appendChild(b);sp.appendChild(r);if(last)check(true)}
 setInterval(addRow,1500);setTimeout(()=>check(false),5000);setInterval(()=>check(false),6*3600e3)})();</script>
+<style id="srcz">#top{position:relative!important;z-index:30!important}#sw{position:relative;z-index:31!important}#sm{z-index:32!important}#res{z-index:1}</style>
 </body></html>
