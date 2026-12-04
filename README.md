@@ -1,76 +1,186 @@
-# SOVRN
+<div align="center">
 
-A free music player for Windows and Linux. No ads, no subscriptions, no tracking.
-Your device, your choice.
+<img src="assets/banner.svg" width="100%" alt="SOVRN — Your music. Your device. Your choice.">
 
-SOVRN searches YouTube Music, YouTube, SoundCloud, Deezer, Apple Music and Audius at once and plays everything in one place. Synced lyrics, an equalizer, speed and pitch, playlists, liked songs, visualizers. Everything you do stays on your own computer.
+<p>
+<a href="https://github.com/Sirovael/SOVRN/releases/latest"><img src="https://img.shields.io/github/v/release/Sirovael/SOVRN?style=for-the-badge&color=8b5cf6&labelColor=140b26&label=latest" alt="Latest release"></a>
+<a href="https://github.com/Sirovael/SOVRN/releases"><img src="https://img.shields.io/github/downloads/Sirovael/SOVRN/total?style=for-the-badge&color=ec4899&labelColor=140b26" alt="Downloads"></a>
+<img src="https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows">
+<img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux">
+<img src="https://img.shields.io/badge/ads-none-8b5cf6?style=for-the-badge&labelColor=140b26" alt="No ads">
+<img src="https://img.shields.io/badge/tracking-zero-ec4899?style=for-the-badge&labelColor=140b26" alt="No tracking">
+</p>
 
-## What you need
+### A free music player that answers only to you.
 
-- Node.js 18 or newer (comes with npm)
-- yt-dlp
-- ffmpeg
-- git (or just download the ZIP)
+Search six music sources at once, play anything, read the lyrics as they're sung,<br>shape the sound with a real equalizer, and keep every bit of it on your own machine.
 
-## Install on Windows
+<br>
 
-1. Open PowerShell and install the tools:
-   ```
-   winget install OpenJS.NodeJS.LTS
-   winget install yt-dlp.yt-dlp
-   winget install Gyan.FFmpeg
-   winget install Git.Git
-   ```
-2. Close PowerShell and open it again so the new tools are found.
-3. Download SOVRN:
-   ```
-   git clone https://github.com/Sirovael/SOVRN.git
-   cd SOVRN
-   npm install
-   ```
-   No git? Click the green Code button on this page, choose Download ZIP, unzip it, and open PowerShell inside the folder.
-4. Start it:
-   ```
-   npm start
-   ```
+<a href="https://github.com/Sirovael/SOVRN/releases/latest"><img src="https://img.shields.io/badge/⬇%20Download%20for%20Windows-8b5cf6?style=for-the-badge&logo=windows&logoColor=white" height="42"></a>
+&nbsp;
+<a href="https://github.com/Sirovael/SOVRN/releases/latest"><img src="https://img.shields.io/badge/⬇%20Download%20for%20Linux-ec4899?style=for-the-badge&logo=linux&logoColor=white" height="42"></a>
 
-## Install on Linux
+</div>
 
-1. Install the tools.
-   - Arch / EndeavourOS / Manjaro: `sudo pacman -S nodejs npm yt-dlp ffmpeg git`
-   - Debian / Ubuntu / Mint: `sudo apt install nodejs npm ffmpeg git` then `pip install -U yt-dlp` (the apt version of yt-dlp is often too old)
-   - Fedora: `sudo dnf install nodejs npm yt-dlp ffmpeg git`
-2. Download SOVRN:
-   ```
-   git clone https://github.com/Sirovael/SOVRN.git
-   cd SOVRN
-   npm install
-   ```
-3. Start it:
-   ```
-   npm start
-   ```
+<img src="assets/divider.svg" width="100%">
 
-## Updating
+## ✦ What's inside
 
-Inside the SOVRN folder:
+<img src="assets/features.svg" width="100%" alt="SOVRN features">
+
+<details open>
+<summary><b>🎧 Playing music</b></summary>
+
+- **Six sources in one search** — YouTube Music, YouTube, SoundCloud, Deezer, Apple Music and Audius, or **All** at once. Results stream in as each source answers.
+- **Switch source mid-search** — change the source while results are showing and only the new ones appear.
+- **Fast starts** — top results and your next songs are prepared in the background so they start almost instantly.
+- **Shuffle, repeat all, repeat one**, a seekable wavy progress bar and smooth volume.
+- **Music videos** — watch the YouTube video for a song, with quality, frame rate and sync to the music.
+- **Artist pages** — click any artist name to see their songs.
+
+</details>
+
+<details>
+<summary><b>🎤 Lyrics</b></summary>
+
+- Synced lyrics that follow the song line by line, with plain lyrics as a fallback.
+- Five lyric sources checked at once: lrclib, NetEase, Kugou, Genius and lyrics.ovh.
+- A full-screen lyrics view (press **L**) with cover, controls and progress.
+- Click a line to jump there. Scroll freely and it glides back to the current line after a few seconds.
+- Options for alignment, spacing, blur and glow.
+
+</details>
+
+<details>
+<summary><b>🎚️ Sound</b></summary>
+
+- **10-band equalizer** with eight presets and your own saved Custom curve.
+- Changes apply when you press Set or pick a preset, so you can shape it before you hear it.
+- **Speed and pitch** like a record: 0.5× to 2×, presets or a custom slider.
+
+</details>
+
+<details>
+<summary><b>🌌 Visualizers and looks</b></summary>
+
+- Seven bass-reactive visualizers: **Wave, Black hole, Rings, Bars, Pulse, Tunnel, Helix**.
+- A blurred cover-art background that follows the song.
+- Frosted glass panels tinted with your system accent color.
+- Soft animations everywhere, with settings to tone them down.
+
+</details>
+
+<details>
+<summary><b>📚 Your library</b></summary>
+
+- **Liked songs** with one tap on the heart.
+- **Playlists** with your own cover photos.
+- **Import** playlists from Spotify and YouTube links.
+- **Home**: Your mixes (fresh songs built from what you play), Top albums, Jump back in, Most listened and Your favorites.
+
+</details>
+
+<details>
+<summary><b>🖥️ On your desktop</b></summary>
+
+- Shows up in your system media controls with title, artist and cover.
+- Closes to the system tray, with play, skip, mute and quit in the tray menu.
+- Checks GitHub for new versions and tells you when an update is out.
+- Sleep timer, adjustable interface size and keyboard shortcuts.
+
+</details>
+
+<img src="assets/divider.svg" width="100%">
+
+## ⚙️ How it works
+
+```mermaid
+flowchart LR
+    A([You search]) --> B{SOVRN}
+    B --> C[YouTube Music]
+    B --> D[SoundCloud]
+    B --> E[Deezer · Apple Music · Audius · YouTube]
+    C & D & E --> F[yt-dlp finds the stream]
+    F --> G[Local player on your PC]
+    G --> H((🎧 You listen))
+    G -.-> I[Lyrics · EQ · Visualizer]
 ```
-git pull
+
+No account, no server of ours in the middle. SOVRN talks to the music sources directly from your computer.
+
+<img src="assets/divider.svg" width="100%">
+
+## ⬇️ Install
+
+### The easy way
+
+| System | Download | Then |
+|---|---|---|
+| **Windows** | `SOVRN Setup x.x.x.exe` from [Releases](https://github.com/Sirovael/SOVRN/releases/latest) | Run it. If Windows SmartScreen appears, click **More info → Run anyway** (the installer isn't code-signed yet). |
+| **Linux** | `SOVRN-x.x.x.AppImage` from [Releases](https://github.com/Sirovael/SOVRN/releases/latest) | `chmod +x SOVRN-*.AppImage` then double-click it or run `./SOVRN-*.AppImage`. |
+
+Everything SOVRN needs (yt-dlp and ffmpeg) is already bundled inside.
+
+<details>
+<summary><b>Run from source instead</b></summary>
+
+You need Node.js 18+, yt-dlp, ffmpeg and git.
+
+**Windows (PowerShell)**
+```
+winget install OpenJS.NodeJS.LTS
+winget install yt-dlp.yt-dlp
+winget install Gyan.FFmpeg
+winget install Git.Git
+```
+
+**Linux**
+- Arch / EndeavourOS / Manjaro: `sudo pacman -S nodejs npm yt-dlp ffmpeg git`
+- Debian / Ubuntu / Mint: `sudo apt install nodejs npm ffmpeg git` then `pip install -U yt-dlp`
+- Fedora: `sudo dnf install nodejs npm yt-dlp ffmpeg git`
+
+**Then**
+```
+git clone https://github.com/Sirovael/SOVRN.git
+cd SOVRN
 npm install
+npm start
 ```
-Keep yt-dlp up to date too, because YouTube changes often and old versions stop working:
-- Windows: `winget upgrade yt-dlp.yt-dlp`
-- Linux: update it with your package manager, or `pip install -U yt-dlp`
 
-## Good to know
+To update: `git pull` and `npm install` inside the folder, and keep yt-dlp up to date.
 
-- Closing the window hides SOVRN to the system tray. Use Quit in the tray menu to close it completely.
-- Space plays and pauses, Ctrl + arrows skip songs, L opens lyrics.
-- Your liked songs, playlists and history are stored on your computer only.
-- Private listening (in Settings) keeps your songs out of Most listened and Listening right now.
+</details>
 
-## Problems
+## ⌨️ Shortcuts
 
-- Songs won't play: update yt-dlp, then restart SOVRN.
-- "yt-dlp" or "ffmpeg" not found: install them as shown above, then open a new terminal.
-- npm install fails: check that `node -v` shows 18 or higher.
+| Key | Does |
+|---|---|
+| `Space` | Play / pause |
+| `Ctrl` + `←` / `→` | Previous / next song |
+| `L` | Full-screen lyrics |
+| Right-click a song | Like, add to playlist, go to artist, copy link and more |
+
+## 🛡️ Privacy
+
+- Your liked songs, playlists, history and settings are stored **only on your computer**.
+- No accounts, no analytics, no ads.
+- **Private listening** in Settings keeps your plays out of Most listened and Listening right now.
+
+## 🧩 Problems?
+
+- **Songs won't play** — restart SOVRN. If you run from source, update yt-dlp first.
+- **"yt-dlp" or "ffmpeg" not found** (source install) — install them as shown above and open a new terminal.
+- **npm install fails** — check that `node -v` shows 18 or higher.
+
+Still stuck? [Open an issue](https://github.com/Sirovael/SOVRN/issues).
+
+<img src="assets/divider.svg" width="100%">
+
+<div align="center">
+
+**SOVRN** is built on [Electron](https://www.electronjs.org/), [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org/).
+
+Made in Scotland by **[Sirovael](https://github.com/Sirovael)** ✦ Your music. Your device. Your choice.
+
+</div>
