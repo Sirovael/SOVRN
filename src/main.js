@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage } = require('electron');
 const { spawn, execFile } = require('child_process');
+const BIN=n=>{const p=require('path').join(process.resourcesPath||'','bin',n+(process.platform==='win32'?'.exe':''));return require('fs').existsSync(p)?p:n};const YTDLP=BIN('yt-dlp'),FFMPEG=BIN('ffmpeg');
 const http = require('http');
 require('https').globalAgent = new (require('https').Agent)({ keepAlive: true, maxSockets: 16 });
 const path = require('path');
@@ -29,7 +30,7 @@ function getInfo(u) {
   const d = disk[u];
   if (d && Date.now() - d.at < DTTL) { const pd = Promise.resolve(d.info); cache.set(u, { at: Date.now(), p: pd }); return pd; }
   const p = new Promise((resolve, reject) => {
-    execFile('yt-dlp', ['-q', '--no-playlist', '--no-warnings', '--no-check-formats', '--no-cache-dir', '-f', FMT, '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (err, out) => {
+    execFile(YTDLP, ['-q', '--no-playlist', '--no-warnings', '--no-check-formats', '--no-cache-dir', '-f', FMT, '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (err, out) => {
       if (err) { cache.delete(u); return reject(err); }
       try { const j = JSON.parse(out); const slim = { url: j.url, duration: j.duration, protocol: j.protocol, http_headers: j.http_headers }; disk[u] = { at: Date.now(), info: slim }; saveDisk(); resolve(slim); } catch (e) { cache.delete(u); reject(e); }
     });
@@ -43,7 +44,7 @@ function getVInfo(u, h, f) {
   const c = vcache.get(k);
   if (c && Date.now() - c.at < 15 * 60 * 1000) return c.p;
   const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
-  const p = new Promise((ok, bad) => execFile('yt-dlp', ['-q', '--no-playlist', '--no-warnings', '-f', fmt + '/bv*/b', '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (e, out) => {
+  const p = new Promise((ok, bad) => execFile(YTDLP, ['-q', '--no-playlist', '--no-warnings', '-f', fmt + '/bv*/b', '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (e, out) => {
     if (e) { vcache.delete(k); return bad(e); }
     try { const j = JSON.parse(out); ok({ url: j.url, http_headers: j.http_headers, protocol: j.protocol }); } catch (x) { vcache.delete(k); bad(x); }
   }));
@@ -52,9 +53,9 @@ function getVInfo(u, h, f) {
 }
 function pipeV(res, u, h, f) {
   const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
-  const yp = spawn('yt-dlp', ['-q', '--no-warnings', '--no-playlist', '-f', fmt + '[vcodec^=avc1]/' + fmt + '/bv*', '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  const yp = spawn(YTDLP, ['-q', '--no-warnings', '--no-playlist', '-f', fmt + '[vcodec^=avc1]/' + fmt + '/bv*', '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
   res.writeHead(200, { 'Content-Type': 'video/mp4' });
-  const ff = spawn('ffmpeg', ['-v', 'quiet', '-i', 'pipe:0', '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1'], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const ff = spawn(FFMPEG, ['-v', 'quiet', '-i', 'pipe:0', '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1'], { stdio: ['pipe', 'pipe', 'ignore'] });
   yp.stdout.pipe(ff.stdin);
   ff.stdin.on('error', () => {});
   ff.stdout.pipe(res);
@@ -114,7 +115,7 @@ http.createServer(async (req, res) => {
             up.resume();
             try { delete disk[u]; cache.delete(u); } catch (e) {}
             res.writeHead(200, { 'Content-Type': 'audio/webm' });
-            const yp = spawn('yt-dlp', ['-q', '--no-warnings', '--no-playlist', '-f', FMT, '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+            const yp = spawn(YTDLP, ['-q', '--no-warnings', '--no-playlist', '-f', FMT, '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
             yp.stdout.pipe(res);
             res.on('close', () => { try { process.kill(-yp.pid); } catch (e) {} });
             return;
@@ -135,7 +136,7 @@ http.createServer(async (req, res) => {
     if (t > 0) args.push('-ss', String(t));
     args.push('-i', info.url, '-vn', '-c:a', 'libopus', '-b:a', '128k', '-f', 'webm', 'pipe:1');
     res.writeHead(200, { 'Content-Type': 'audio/webm' });
-    const p = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+    const p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
     p.stdout.pipe(res);
     res.on('close', () => { try { process.kill(-p.pid); } catch (e) {} });
   } catch (e) { res.writeHead(500); res.end(); }
@@ -158,7 +159,7 @@ ipcMain.handle('import-pl', async (e, link) => {
       try { warm(tracks.map(t => t.url)); } catch (e) {} return { ok: true, name: ent.name || 'Spotify playlist', total: src.length, tracks };
     }
     if (/youtube\.com|youtu\.be/.test(link)) {
-      const out = await new Promise((ok, bad) => execFile('yt-dlp', ['-q', '--no-warnings', '--flat-playlist', '-J', link], { maxBuffer: 128 * 1024 * 1024, timeout: 90000 }, (er, o) => er ? bad(er) : ok(o)));
+      const out = await new Promise((ok, bad) => execFile(YTDLP, ['-q', '--no-warnings', '--flat-playlist', '-J', link], { maxBuffer: 128 * 1024 * 1024, timeout: 90000 }, (er, o) => er ? bad(er) : ok(o)));
       const j = JSON.parse(out);
       const tracks = (j.entries || []).filter(x => x && x.id).map(x => ({ title: x.title, artist: (x.uploader || x.channel || '').replace(/ - Topic$/, ''), thumb: 'https://i.ytimg.com/vi/' + x.id + '/mqdefault.jpg', url: 'https://www.youtube.com/watch?v=' + x.id, source: 'YouTube' }));
       return { ok: true, name: j.title || 'YouTube playlist', total: tracks.length, tracks };
