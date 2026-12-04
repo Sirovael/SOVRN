@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **Windows says SOVRN might be harmful? It isn’t a virus.**
+> Windows warns about any app that isn’t code-signed yet. Signing is on the way. SOVRN is open source, so every line of code is right here for anyone to check.
+> On the blue warning, click **More info → Run anyway**.
+
 <div align="center">
 
 <img src="assets/banner.svg" width="100%" alt="SOVRN — Your music. Your device. Your choice.">
