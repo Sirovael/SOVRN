@@ -215,8 +215,21 @@ ipcMain.handle('search', (e, q, s) => {
     return r;
   });
 });
+const _we={cfg:undefined,mt:0,c:null};
+function weFind(){const fs=require('fs');const roots=[];try{const o=require('child_process').execFileSync('reg',['query','HKCU\\Software\\Valve\\Steam','/v','SteamPath'],{encoding:'utf8',timeout:3000,windowsHide:true});const m=o.match(/SteamPath\s+REG_SZ\s+(.+)/);if(m)roots.push(m[1].trim());}catch(e){}
+roots.push('C:\\Program Files (x86)\\Steam','C:\\Program Files\\Steam');const libs=[];for(const s of roots){libs.push(s);try{const v=fs.readFileSync(path.join(s,'steamapps','libraryfolders.vdf'),'utf8');for(const m of v.matchAll(/"path"\s+"([^"]+)"/g))libs.push(m[1].replace(/\\\\/g,'\\'));}catch(e){}}
+for(const l of libs){const p=path.join(l,'steamapps','common','wallpaper_engine','config.json');try{if(fs.existsSync(p))return p;}catch(e){}}return null;}
+function weColor(){if(process.platform!=='win32')return null;const fs=require('fs');try{if(_we.cfg===undefined)_we.cfg=weFind();if(!_we.cfg)return null;const mt=fs.statSync(_we.cfg).mtimeMs;if(mt===_we.mt)return _we.c;_we.mt=mt;_we.c=null;
+const j=JSON.parse(fs.readFileSync(_we.cfg,'utf8'));let file=null;(function walk(o,inSel){if(!o||typeof o!=='object'||file)return;for(const k in o){const v=o[k];const s=inSel||/selectedwallpapers/i.test(k);if(s&&k==='file'&&typeof v==='string'){file=v;return;}walk(v,s);}})(j,false);
+if(!file)return null;const dir=/\.json$/i.test(file)?path.dirname(file):(fs.existsSync(file)&&fs.statSync(file).isDirectory()?file:path.dirname(file));
+let pj={};try{pj=JSON.parse(fs.readFileSync(path.join(dir,'project.json'),'utf8'));}catch(e){}
+const sc=pj&&pj.general&&pj.general.properties&&pj.general.properties.schemecolor&&pj.general.properties.schemecolor.value;
+if(typeof sc==='string'){const f=sc.trim().split(/\s+/).map(Number);if(f.length>=3&&f.every(n=>!isNaN(n))){_we.c='#'+f.slice(0,3).map(n=>Math.round(Math.max(0,Math.min(1,n))*255).toString(16).padStart(2,'0')).join('');return _we.c;}}
+const cands=[pj.preview,'preview.jpg','preview.png','preview.jpeg'].filter(Boolean);
+for(const n of cands){const img=nativeImage.createFromPath(path.join(dir,n));if(img.isEmpty())continue;const b=img.resize({width:24,height:24}).toBitmap();let R=0,G=0,B=0,W=0;for(let i=0;i<b.length;i+=4){const bl=b[i],g=b[i+1],r=b[i+2];const mx=Math.max(r,g,bl),mn=Math.min(r,g,bl);const w=(mx-mn)/255*(mx/255)+0.02;R+=r*w;G+=g*w;B+=bl*w;W+=w;}if(W>0){_we.c='#'+[R,G,B].map(x=>Math.round(x/W).toString(16).padStart(2,'0')).join('');return _we.c;}}
+}catch(e){}return _we.c;}
 ipcMain.handle('theme', () => new Promise(r => {
-  if (process.platform !== 'linux') { try { const c = require('electron').systemPreferences.getAccentColor(); return r({ accent: '#' + c.slice(0, 6) }); } catch (e) { return r(null); } }
+  if (process.platform !== 'linux') { const _w = weColor(); if (_w) return r({ accent: _w }); try { const c = require('electron').systemPreferences.getAccentColor(); return r({ accent: '#' + c.slice(0, 6) }); } catch (e) { return r(null); } }
   const code = "import sys,json,os;h=os.path.expanduser('~/jarvis');sys.path.insert(0,h);os.chdir(h);import jarvis_theme;print(json.dumps(jarvis_theme.load_colors()))";
   execFile(os.homedir() + '/jarvis/venv/bin/python', ['-c', code], { timeout: 5000 }, (err, out) => { try { r(JSON.parse(out)); } catch (e) { r(null); } });
 }));
