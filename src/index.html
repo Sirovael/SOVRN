@@ -326,7 +326,7 @@ let list=[],idx=-1,lines=[],li=-1,off=0,dur=0,direct=true,base='';
 function seek(t){t=Math.max(0,Math.floor(t));direct=false;off=t;au.src=base+'&t='+t;au.play().catch(()=>{})}
 au.onloadedmetadata=()=>{if(!dur&&isFinite(au.duration)&&au.duration>0)dur=au.duration};
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
-let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(go,400)};$('s').onchange=go;
+let tm;$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(tm);go()}});$('s').onchange=go;
 let _gs=0;async function go(){const my=++_gs;const q=$('q').value.trim(),r=$('res');if(!q){r.style.display='none';$('lyr').style.display='';return}
  r.style.display='block';$('lyr').style.display='none';r.textContent='Searching...';
  const _r=await ipcRenderer.invoke('search',q,$('s').value);if(my!==_gs)return;list=_r;
@@ -659,7 +659,7 @@ if(!isFav){r.appendChild(btn('Set photo',()=>pickPhoto(d=>{p.photo=d;sv();detail
 r.appendChild(btn('Delete playlist',()=>{pl=pl.filter(x=>x!==p);sv();main()}));}
 const h=document.createElement('div');h.textContent=isFav?'Liked songs':p.name;h.style.cssText='font-size:20px;margin:6px 0 12px';r.appendChild(h);
 if(!tr.length){const e=document.createElement('div');e.textContent='No songs yet.';r.appendChild(e);return}
-tr.forEach((x,i)=>{const d=prow(r,x.thumb,x.title,(x.artist||'')+' · '+(x.source||''),()=>playAll(tr,i));
+tr.forEach((x,i)=>{const d=prow(r,x.thumb,x.title,(x.artist||'')+' · '+(x.source||''),()=>playAll(tr,i));d.draggable=true;d.ondragstart=e=>{e.dataTransfer.setData('text/plain',String(i));d.style.opacity=.4};d.ondragend=()=>d.style.opacity='';d.ondragover=e=>{e.preventDefault();d.style.boxShadow='inset 0 2px 0 rgba(255,255,255,.6)'};d.ondragleave=()=>d.style.boxShadow='';d.ondrop=e=>{e.preventDefault();d.style.boxShadow='';const f=+e.dataTransfer.getData('text/plain');if(isNaN(f)||f===i)return;const a=isFav?favs():p.tracks;const [m]=a.splice(f,1);a.splice(i,0,m);if(isFav)localStorage.setItem('sovrnFav',JSON.stringify(a));else sv();detail(p,isFav)};
 if(!isFav){const rm=document.createElement('span');rm.textContent='✕';rm.style.cssText='margin-left:auto;padding:0 10px;opacity:.6';rm.onclick=e=>{e.stopPropagation();p.tracks.splice(i,1);sv();detail(p)};d.appendChild(rm)}})}
 function main(){const r=show();
 const n=inp('New playlist name');r.appendChild(n);
@@ -995,11 +995,11 @@ const h1=hp.querySelector('h1'),h1t=h1?h1.textContent:'Your SOVRN';let sig='';
 const qon=()=>document.body.classList.contains('qview');
 function render(){if(!qon())return;const L=(typeof list!=='undefined'&&list)||[];const ci=typeof idx!=='undefined'?idx:-1;const s=L.length+'|'+ci+'|'+(L[0]&&L[0].url);if(s===sig)return;sig=s;
 q.innerHTML='';const hd=document.createElement('div');hd.className='qh';hd.textContent=L.length+' songs';q.appendChild(hd);
-L.forEach((x,i)=>{const d=document.createElement('div');d.className='qr'+(i===ci?' on':i<ci?' past':'');d.style.animationDelay=Math.min(i,20)*25+'ms';d.innerHTML='<span class="nn"></span>'+(x.thumb?'<img>':'<div class="ph"></div>')+'<div class="tx"><div class="t"></div><div class="a"></div></div>';d.querySelector('.nn').textContent=i===ci?'▶':i+1;if(x.thumb)d.querySelector('img').src=x.thumb;d.querySelector('.t').textContent=x.title||'Song';d.querySelector('.a').textContent=x.artist||'';d.onclick=()=>play(i);q.appendChild(d)});
+L.forEach((x,i)=>{const d=document.createElement('div');d.draggable=true;d.dataset.i=i;d.className='qr'+(i===ci?' on':i<ci?' past':'');d.style.animationDelay=Math.min(i,20)*25+'ms';d.innerHTML='<span class="nn"></span>'+(x.thumb?'<img>':'<div class="ph"></div>')+'<div class="tx"><div class="t"></div><div class="a"></div></div>';d.querySelector('.nn').textContent=i===ci?'▶':i+1;if(x.thumb)d.querySelector('img').src=x.thumb;d.querySelector('.t').textContent=x.title||'Song';d.querySelector('.a').textContent=x.artist||'';d.onclick=()=>play(i);q.appendChild(d)});
 const on=q.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',behavior:'smooth'})}
 function open(n){if(h1)h1.textContent=n||'Now playing';document.body.classList.add('qview');sig='';render()}
 function close(){document.body.classList.remove('qview');if(h1)h1.textContent=h1t}
-window.openQueueView=open;setInterval(render,700);let inPl=false;
+window.openQueueView=open;window._qvRefresh=()=>{sig='';render()};setInterval(render,700);let inPl=false;
 document.addEventListener('click',e=>{const t=e.target;
 if(t.closest('#home')||t.closest('#srchbtn')){inPl=false;close();return}
 if(t.closest('#pls')){inPl=true;close();return}
@@ -1372,4 +1372,14 @@ const r=document.createElement('div');r.className='sr';const s=document.createEl
 b.onclick=async()=>{if(last&&last.tag&&cmp(last.tag,last.cur)>0){ipcRenderer.invoke('upd-open',last.url);return}b.textContent='Checking...';await check(true)};r.appendChild(s);r.appendChild(b);sp.appendChild(r);if(last)check(true)}
 setInterval(addRow,1500);setTimeout(()=>check(false),5000);setInterval(()=>check(false),6*3600e3)})();</script>
 <style id="srcz">#top{position:relative!important;z-index:30!important}#sw{position:relative;z-index:31!important}#sm{z-index:32!important}#res{z-index:1}</style>
+<script id="qdragjs">(function(){let f=-1;
+document.addEventListener('dragstart',e=>{const d=e.target.closest&&e.target.closest('#qv .qr');if(!d)return;f=+d.dataset.i;e.dataTransfer.setData('text/plain',String(f));d.style.opacity=.4},true);
+document.addEventListener('dragend',e=>{const d=e.target.closest&&e.target.closest('#qv .qr');if(d)d.style.opacity=''},true);
+document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#qv .qr');if(d&&f>=0)e.preventDefault()});
+document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#qv .qr');if(!d||f<0)return;e.preventDefault();const t=+d.dataset.i;const from=f;f=-1;if(from===t||typeof list==='undefined'||!list)return;
+const [m]=list.splice(from,1);list.splice(t,0,m);
+if(from===idx)idx=t;else if(from<idx&&t>=idx)idx--;else if(from>idx&&t<=idx)idx++;
+if(window._qvRefresh)window._qvRefresh()});
+})();</script>
+<style id="dragimg">.row[draggable=true] img,#qv .qr img{-webkit-user-drag:none;pointer-events:none}.row[draggable=true],#qv .qr{cursor:grab}</style>
 </body></html>
