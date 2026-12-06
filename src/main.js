@@ -7,6 +7,7 @@ const path = require('path');
 const os = require('os');
 app.commandLine.appendSwitch('enable-features', 'MediaSessionService,HardwareMediaKeyHandling');
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+if (process.platform === 'linux') { app.commandLine.appendSwitch('force-color-profile', 'srgb'); app.commandLine.appendSwitch('disable-features', 'WaylandWpColorManagerV1,WaylandColorManagementV1'); }
 const PORT = 47822;
 process.on('uncaughtException', () => {});
 process.on('unhandledRejection', () => {});
@@ -39,12 +40,13 @@ function getInfo(u) {
   return p;
 }
 const vcache = new Map();
+const vbad = new Set();
 function getVInfo(u, h, f) {
   const k = u + '|' + h + '|' + f;
   const c = vcache.get(k);
   if (c && Date.now() - c.at < 15 * 60 * 1000) return c.p;
   const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
-  const p = new Promise((ok, bad) => execFile(YTDLP, ['-q', '--no-playlist', '--no-warnings', '-f', fmt + '/bv*/b', '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (e, out) => {
+  const p = new Promise((ok, bad) => execFile(YTDLP, ['-q', '--no-playlist', '--no-warnings', '--extractor-args', 'youtube:player_client=android_vr', '-f', fmt + '[vcodec^=avc1]/' + fmt + '/bv*/b', '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (e, out) => {
     if (e) { vcache.delete(k); return bad(e); }
     try { const j = JSON.parse(out); ok({ url: j.url, http_headers: j.http_headers, protocol: j.protocol }); } catch (x) { vcache.delete(k); bad(x); }
   }));
@@ -52,6 +54,7 @@ function getVInfo(u, h, f) {
   return p;
 }
 function pipeV(res, u, h, f) {
+  require('fs').appendFileSync('/tmp/sovrn-curl.log', new Date().toISOString().slice(11,23)+' pipeV fallback '+u+'\n');
   const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
   const yp = spawn(YTDLP, ['-q', '--no-warnings', '--no-playlist', '-f', fmt + '[vcodec^=avc1]/' + fmt + '/bv*', '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
   res.writeHead(200, { 'Content-Type': 'video/mp4' });
@@ -64,6 +67,14 @@ function pipeV(res, u, h, f) {
   res.on('close', () => { try { process.kill(-yp.pid); } catch (e) { try { yp.kill(); } catch (e2) {} } try { ff.kill(); } catch (e) {} });
 }
 function vproxy(req, res, info, vu, vh, vf) {
+  const _vc = Number(((info.url || '').match(/[?&]clen=(\d+)/) || [])[1]);
+  const _go = n => curlStream(req, res, info, n, () => pipeV(res, vu, vh, vf));
+  if (_vc) return _go(_vc);
+  if (info._cl) return _go(info._cl);
+  const ha = ['-s', '-D', '-', '-o', '/dev/null', '-L', '-r', '0-0'];
+  for (const [k, v] of Object.entries(info.http_headers || {})) ha.push('-H', k + ': ' + v);
+  ha.push(info.url);
+  return execFile('curl', ha, (e, out) => { const m = /content-range:\s*bytes\s+\d+-\d+\/(\d+)/i.exec(out || ''); if (m) { info._cl = +m[1]; return _go(info._cl); } pipeV(res, vu, vh, vf); });
   const h = Object.assign({}, info.http_headers || {});
   if (req.headers.range) h.Range = req.headers.range;
   let cur = null;
@@ -71,7 +82,7 @@ function vproxy(req, res, info, vu, vh, vf) {
     const mod = u2.startsWith('https') ? require('https') : require('http');
     cur = mod.get(u2, { headers: h }, up => {
       if (up.statusCode >= 300 && up.statusCode < 400 && up.headers.location && n < 5) { up.resume(); return go(new URL(up.headers.location, u2).href, n + 1); }
-      if (up.statusCode >= 400) { up.resume(); return pipeV(res, vu, vh, vf); }
+      if (up.statusCode >= 400) { up.resume(); vbad.add(vu); return pipeV(res, vu, vh, vf); }
       const oh = {};
       for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (up.headers[k]) oh[k] = up.headers[k];
       res.writeHead(up.statusCode, oh); up.pipe(res);
@@ -80,6 +91,29 @@ function vproxy(req, res, info, vu, vh, vf) {
   };
   go(info.url, 0);
   res.on('close', () => { try { cur.destroy(); } catch (e) {} });
+}
+function curlStream(req, res, info, cl, fallback) {
+  const CH = 1024 * 1024;
+  let a = 0, b = cl - 1;
+  const m = (req.headers.range || '').match(/bytes=(\d*)-(\d*)/);
+  if (m) { if (m[1] !== '') a = +m[1]; if (m[2] !== '') b = Math.min(+m[2], cl - 1); }
+  if (a >= cl) { res.writeHead(416, { 'Content-Range': 'bytes */' + cl }); return res.end(); }
+  const e = Math.min(b, a + CH - 1);
+  const mime = decodeURIComponent(((info.url.match(/[?&]mime=([^&]+)/) || [])[1]) || 'audio%2Fwebm');
+  const args = ['-s', '-f', '-L'];
+  for (const [k, v] of Object.entries(info.http_headers || {})) args.push('-H', k + ': ' + v);
+  args.push(info.url + (info.url.includes('?') ? '&' : '?') + 'range=' + a + '-' + e);
+  let sent = false, tries = 0, cp = null, dead = false;
+  const head = () => { sent = true; res.writeHead(206, { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Content-Length': e - a + 1, 'Content-Range': 'bytes ' + a + '-' + e + '/' + cl }); };
+  const fail = () => { if (sent) return; if (a === 0) { try { fallback(); } catch (x) {} } else { try { res.writeHead(502); res.end(); } catch (x) {} } };
+  const run = () => {
+    cp = spawn('curl', args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    cp.stdout.on('data', d => { if (!sent) head(); res.write(d); });
+    cp.on('error', fail);
+    cp.on('close', c => { try { require('fs').appendFileSync('/tmp/sovrn-curl.log', 'curl ' + a + '-' + e + ' exit=' + c + ' try=' + tries + ' sent=' + sent + '\n'); } catch (x) {} if (dead) return; if (!sent) { if (c === 22 && tries++ < 2) return setTimeout(run, 150); fail(); } else { try { res.end(); } catch (x) {} } });
+  };
+  res.on('close', () => { dead = true; try { cp.kill(); } catch (x) {} });
+  run();
 }
 http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -91,6 +125,8 @@ http.createServer(async (req, res) => {
     res.writeHead(204); return res.end();
   }
   if (url.pathname === '/v') {
+    require('fs').appendFileSync('/tmp/sovrn-curl.log', new Date().toISOString().slice(11,23)+' /v range '+(req.headers.range||'none')+'\n');
+    if (true) return pipeV(res, u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0);
     getVInfo(u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0).then(info => {
       if (!info.url || !/^https?$/.test(info.protocol || '')) { res.writeHead(415); return res.end(); }
       vproxy(req, res, info, u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0);
@@ -102,6 +138,15 @@ http.createServer(async (req, res) => {
     if (url.pathname === '/i') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ duration: info.duration || 0, direct: !!info.url && /^https?$/.test(info.protocol || '') }));
+    }
+    const _cl = Number(((info.url || '').match(/[?&]clen=(\d+)/) || [])[1]);
+    if (info.url && /^https?$/.test(info.protocol || '') && !url.searchParams.get('t') && _cl) {
+      return curlStream(req, res, info, _cl, () => {
+        res.writeHead(200, { 'Content-Type': 'audio/webm' });
+        const yp = spawn(YTDLP, ['-q', '--no-warnings', '--no-playlist', '-f', FMT, '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+        yp.stdout.pipe(res);
+        res.on('close', () => { try { process.kill(-yp.pid); } catch (e) {} });
+      });
     }
     if (info.url && /^https?$/.test(info.protocol || '') && !url.searchParams.get('t')) {
       const h = Object.assign({}, info.http_headers || {});
@@ -275,3 +320,6 @@ ipcMain.handle('radio', async (e, id) => { try { if (!/^[\w-]{11}$/.test(id || '
 ;(()=>{const E=require('electron');E.ipcMain.handle('upd-check',async()=>{const cur=E.app.getVersion();try{const r=await fetch('https://api.github.com/repos/Sirovael/SOVRN/releases/latest',{headers:{'User-Agent':'SOVRN','Accept':'application/vnd.github+json'}});const j=await r.json();return {cur,tag:String(j.tag_name||'').replace(/^v/,''),url:j.html_url||'https://github.com/Sirovael/SOVRN/releases'}}catch(e){return {cur,err:String(e)}}});E.ipcMain.handle('upd-open',(e,u)=>{if(/^https:\/\/github\.com\//.test(u))E.shell.openExternal(u)})})();
 ;(()=>{const E=require('electron');let au=null;try{au=require('electron-updater').autoUpdater;au.autoDownload=false;au.autoInstallOnAppQuit=true;}catch(e){}
 E.ipcMain.handle('upd-install',async(ev)=>{if(!au||!(process.platform==='win32'||process.env.APPIMAGE))return {err:'manual'};const send=(t,d)=>{try{ev.sender.send('upd-prog',t,d)}catch(e){}};try{au.removeAllListeners('download-progress');au.on('download-progress',p=>send('p',Math.round(p.percent||0)));const r=await au.checkForUpdates();if(!r||!r.updateInfo)return {err:'none'};await au.downloadUpdate();send('done');setTimeout(()=>{E.app.isQuitting=true;au.quitAndInstall(false,true)},800);return {ok:true}}catch(e){return {err:String(e&&e.message||e)}}});})();
+
+;(()=>{const E=require('electron');const C=new Map();E.ipcMain.handle('yt-rec',(e,br,force,n)=>new Promise(ok=>{br=String(br||'');n=Math.min(400,Math.max(20,Number(n)||60));const ck=br+'|'+n;if(!/^[a-z]+$/.test(br))return ok({ok:false,error:'bad browser'});const c=C.get(ck);if(!force&&c&&Date.now()-c.at<6e5)return ok(c.v);
+execFile(YTDLP,['--no-warnings','--cookies-from-browser',br,'--flat-playlist','--playlist-end',String(n),'-J',':ytrec'],{maxBuffer:64*1024*1024,timeout:120000,windowsHide:true},(err,out,se)=>{if(err)return ok({ok:false,error:(String(se||err.message).split('\n').filter(Boolean).pop()||'failed').replace(/^ERROR:\s*/,'').slice(0,200)});try{const j=JSON.parse(out);const items=(j.entries||[]).filter(x=>x&&x.id&&/^[\w-]{11}$/.test(x.id)).map(x=>({title:x.title||'',artist:(x.channel||x.uploader||'').replace(/ - Topic$/,''),thumb:'https://i.ytimg.com/vi/'+x.id+'/mqdefault.jpg',url:'https://www.youtube.com/watch?v='+x.id,source:'YouTube',rec:1}));const v={ok:true,items};C.set(ck,{at:Date.now(),v});ok(v)}catch(x){ok({ok:false,error:'bad reply from YouTube'})}})}))})();
