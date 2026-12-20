@@ -73,8 +73,8 @@ Search six music sources at once, play anything, read the lyrics as they're sung
 <summary><b>🌌 Visualizers and looks</b></summary>
 
 - Seven bass-reactive visualizers: **Wave, Black hole, Rings, Bars, Pulse, Tunnel, Helix**.
-- A blurred cover-art background that follows the song.
-- Frosted glass panels tinted with your system accent color.
+- Colours follow your desktop theme (Windows accent, Wallpaper Engine, or your Linux shell's palette).
+- Frosted glass panels in your theme's colours.
 - Soft animations everywhere, with settings to tone them down.
 
 </details>
@@ -83,7 +83,8 @@ Search six music sources at once, play anything, read the lyrics as they're sung
 <summary><b>📚 Your library</b></summary>
 
 - **Liked songs** with one tap on the heart.
-- **Playlists** with your own cover photos.
+- **Playlists** with your own cover photos, Play and Shuffle, rename and drag to reorder. The song that's playing lights up right in the list.
+- Click the cover in the player to jump back to the playlist the song came from.
 - **Import** playlists from Spotify and YouTube links.
 - **Home**: Your mixes (fresh songs built from what you play), Top albums, Jump back in, Most listened and Your favorites.
 
@@ -195,7 +196,7 @@ To update: `git pull` and `npm install` inside the folder, and keep yt-dlp up to
 
 - Your liked songs, playlists, history and settings are stored **only on your computer**.
 - No accounts, no analytics, no ads.
-- **Private listening** in Settings keeps your plays out of Most listened and Listening right now.
+- **Private listening** in Settings keeps your plays out of Most listened.
 
 ## 🧩 Problems?
 
