@@ -73,7 +73,6 @@ Search six music sources at once, play anything, read the lyrics as they're sung
 <summary><b>🌌 Visualizers and looks</b></summary>
 
 - Seven bass-reactive visualizers: **Wave, Black hole, Rings, Bars, Pulse, Tunnel, Helix**.
-- **Aurora mode**: northern lights behind the whole app that move with the bass.
 - Colours follow your desktop theme (Windows accent, Wallpaper Engine, or your Linux shell's palette).
 - Frosted glass panels in your theme's colours.
 - Soft animations everywhere, with settings to tone them down.
@@ -115,12 +114,6 @@ Recorded straight from SOVRN while a song plays. Every visualizer listens to the
 <tr><td align="center"><img src="assets/visualizers/pulse.webp" width="100%" alt="Pulse visualizer"><br><b>Pulse</b></td><td align="center"><img src="assets/visualizers/tunnel.webp" width="100%" alt="Tunnel visualizer"><br><b>Tunnel</b></td></tr>
 <tr><td align="center" colspan="2"><img src="assets/visualizers/helix.webp" width="50%" alt="Helix visualizer"><br><b>Helix</b></td></tr>
 </table>
-
-### 🌠 Aurora mode
-
-<img src="assets/aurora-mode.webp" width="100%" alt="Aurora mode">
-
-Turn on **Aurora mode** in Settings and northern lights drift behind the whole app over a Highland ridge, brightening and flickering with the bass of whatever is playing.
 
 ### 🎤 Lyrics that follow along
 
