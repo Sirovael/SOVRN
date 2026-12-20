@@ -73,6 +73,7 @@ Search six music sources at once, play anything, read the lyrics as they're sung
 <summary><b>🌌 Visualizers and looks</b></summary>
 
 - Seven bass-reactive visualizers: **Wave, Black hole, Rings, Bars, Pulse, Tunnel, Helix**.
+- **Aurora mode**: northern lights behind the whole app that move with the bass.
 - Colours follow your desktop theme (Windows accent, Wallpaper Engine, or your Linux shell's palette).
 - Frosted glass panels in your theme's colours.
 - Soft animations everywhere, with settings to tone them down.
@@ -106,9 +107,20 @@ Search six music sources at once, play anything, read the lyrics as they're sung
 
 ### 🌌 Seven living visualizers
 
-<img src="assets/visualizers.svg" width="100%" alt="Visualizers">
+Recorded straight from SOVRN while a song plays. Every visualizer listens to the bass and moves with the beat. Pick one in Settings.
 
-Every visualizer listens to the bass and moves with the beat. Pick one in Settings.
+<table>
+<tr><td align="center"><img src="assets/visualizers/wave.webp" width="100%" alt="Wave visualizer"><br><b>Wave</b></td><td align="center"><img src="assets/visualizers/black-hole.webp" width="100%" alt="Black hole visualizer"><br><b>Black hole</b></td></tr>
+<tr><td align="center"><img src="assets/visualizers/rings.webp" width="100%" alt="Rings visualizer"><br><b>Rings</b></td><td align="center"><img src="assets/visualizers/bars.webp" width="100%" alt="Bars visualizer"><br><b>Bars</b></td></tr>
+<tr><td align="center"><img src="assets/visualizers/pulse.webp" width="100%" alt="Pulse visualizer"><br><b>Pulse</b></td><td align="center"><img src="assets/visualizers/tunnel.webp" width="100%" alt="Tunnel visualizer"><br><b>Tunnel</b></td></tr>
+<tr><td align="center" colspan="2"><img src="assets/visualizers/helix.webp" width="50%" alt="Helix visualizer"><br><b>Helix</b></td></tr>
+</table>
+
+### 🌠 Aurora mode
+
+<img src="assets/aurora-mode.webp" width="100%" alt="Aurora mode">
+
+Turn on **Aurora mode** in Settings and northern lights drift behind the whole app over a Highland ridge, brightening and flickering with the bass of whatever is playing.
 
 ### 🎤 Lyrics that follow along
 
@@ -118,9 +130,9 @@ Timed lyrics from five sources, lit up line by line. Click a line to jump there.
 
 ### 🎚️ Shape your sound
 
-<img src="assets/eq.svg" width="100%" alt="Equalizer">
+<p align="center"><img src="assets/equalizer.webp" width="460" alt="Equalizer"></p>
 
-Ten bands, eight presets, your own Custom curve, plus speed and pitch like a record.
+The real equalizer: ten bands with a live wave of the music behind them, eight presets, your own Custom curve, plus speed and pitch like a record.
 
 <img src="assets/divider.svg" width="100%">
 

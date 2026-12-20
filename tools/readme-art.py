@@ -463,4 +463,5 @@ def footer():
              '.tw{animation:tw 4s ease-in-out infinite}@keyframes tw{50%{opacity:.1}}')
     save('footer.svg', svg(W, H, defs + body, style))
 
-banner(); divider(); visualizers(); sources(); lyrics(); eq(); features(); footer()
+# visualizers and equalizer are real recordings of the app now (assets/visualizers/*.webp, assets/equalizer.webp)
+banner(); divider(); sources(); lyrics(); features(); footer()
