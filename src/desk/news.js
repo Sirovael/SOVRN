@@ -3,6 +3,7 @@
 (function () {
   // What changed in each version, newest first. Shown once after updating, and from Settings > About.
   const NEWS = [
+    { v: '1.4.2', notes: [['Fixed', ['Songs no longer skip when YouTube hands out a link that does not work: SOVRN gets a new one and goes on at the same place', 'Windows: no more terminal windows opening while music plays', 'Progress bar: the part still to play stays visible on bright desktops, and the wave keeps its shape when animations are off in the system', 'Linux: many YouTube songs start sooner']]] },
     { v: '1.4.1', notes: [['New normal settings', ['Rounder corners, a slightly smaller size, a filled play button, a 10 second crossfade, the Bass equalizer and centred lyrics', 'Settings you changed yourself stay as they are']]] },
     { v: '1.4.0', notes: [
       ['Your account', ['Log in with an email and your playlists, likes, history and settings are the same on every PC', 'Changes save by themselves, also after you were offline', 'Songs from your PC, background pictures and window settings stay on that PC', 'Settings > Account: save now, change password, log out or delete everything']]] },

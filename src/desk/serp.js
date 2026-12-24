@@ -66,8 +66,9 @@
     const draw = dt => {
       if (St.S.pg !== 'flow' || !bar.offsetParent) return false; const x = fit(c); if (!x) return false;
       const held = drag && drag(), want = clamp(parseFloat(held || fill.style.width) || 0, 0, 100) / 100, far = Math.abs(want - at); at += (want - at) * Math.min(1, dt * (held ? 40 : far > .02 ? 14 : 6)); if (Math.abs(want - at) < 2e-4) at = want;
-      const go = !au.paused && moving() ? 1 : 0; amp += clamp(go - amp, -dt / .6, dt / .6); hot += ((over || held ? 1 : 0) - hot) * Math.min(1, dt * 16); t += dt / 3 * TAU * St.S.flV / 100;
-      const { flH, flL, flV, pgH } = St.S, W = c.W, y = c.H - 9, e = pgH / 2, hr = Math.min(8.9, e + 3 + hot * 1.8), px = clamp(at * W, hr, W - hr), L = W / 3 * flL / 100, A = Math.min(12 * flH / 100, y - 2) * (amp * amp * (3 - 2 * amp)) * (1 + heard * .25), swell = .8 + .2 * Math.sin(t * .5), col = AC.join(',');
+      // With animations switched off in the system the wave keeps its shape and stands still.
+      const calm = still.matches && !document.body.classList.contains('noanim'), go = !au.paused && (calm || moving()) ? 1 : 0; amp = calm ? go : amp + clamp(go - amp, -dt / .6, dt / .6); hot += ((over || held ? 1 : 0) - hot) * Math.min(1, dt * 16); if (!calm) t += dt / 3 * TAU * St.S.flV / 100;
+      const { flH, flL, flV, pgH } = St.S, W = c.W, y = c.H - 9, e = pgH / 2, hr = Math.min(8.9, e + 3 + hot * 1.8), px = clamp(at * W, hr, W - hr), L = W / 3 * flL / 100, A = Math.min(12 * flH / 100, y - 2) * (amp * amp * (3 - 2 * amp)) * (1 + (calm ? 0 : heard * .25)), swell = .8 + .2 * Math.sin(t * .5), col = AC.join(',');
       x.lineCap = 'round'; x.lineWidth = pgH; if (px + hr < W - e) { x.strokeStyle = TR; x.beginPath(); x.moveTo(px, y); x.lineTo(W - e, y); x.stroke(); }
       if (A > .3 && px > 14) {
         const tp = Math.min(46, px * .45), g = x.createLinearGradient(0, y - A, 0, y); g.addColorStop(0, 'rgba(' + col + ',.55)'); g.addColorStop(1, 'rgba(' + col + ',1)'); x.fillStyle = g;
@@ -75,7 +76,7 @@
         x.globalAlpha = 1;
       }
       x.strokeStyle = 'rgb(' + col + ')'; x.beginPath(); x.moveTo(Math.min(e, px), y); x.lineTo(px, y); x.stroke(); x.fillStyle = 'rgb(' + AC.map(v => Math.round(v + (255 - v) * .18)).join(',') + ')'; x.beginPath(); x.arc(px, y, hr, 0, TAU); x.fill();
-      return go && flV > 0 || amp > 0 && amp < 1 || !go && amp > 0 || at !== want || hot > .01 && hot < .99;
+      return go && flV > 0 && !calm || amp > 0 && amp < 1 || !go && amp > 0 || at !== want || hot > .01 && hot < .99;
     }; draw.c = c; job(draw); new MutationObserver(wake).observe(fill, { attributes: true, attributeFilter: ['style'] });
   }
 

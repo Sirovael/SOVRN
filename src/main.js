@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage } = require('electron');
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, stop } = require('./proc.js'), curlStream = require('./stream.js');
 const BIN=n=>{const p=require('path').join(process.resourcesPath||'','bin',n+(process.platform==='win32'?'.exe':''));return require('fs').existsSync(p)?p:n};const YTDLP=BIN('yt-dlp'),FFMPEG=BIN('ffmpeg');
 const http = require('http');
 require('https').globalAgent = new (require('https').Agent)({ keepAlive: true, maxSockets: 16 });
@@ -43,27 +43,30 @@ function getInfo(u) {
   const d = disk[u];
   if (d && Date.now() - d.at < DTTL) { const pd = Promise.resolve(d.info); cache.set(u, { at: Date.now(), p: pd }); return pd; }
   const p = new Promise((resolve, reject) => {
-    execFile(YTDLP, ['-q', '--no-playlist', '--no-warnings', '--no-check-formats', '--no-cache-dir', '-f', FMT, '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (err, out) => {
+    // With a JavaScript runtime installed, yt-dlp prefers YouTube links that mostly answer 403. Without one it gets links that work, and sooner.
+    const ask = (more, cb) => execFile(YTDLP, ['-q', '--no-playlist', '--no-warnings', '--no-check-formats', '--no-cache-dir', ...more, '-f', FMT, '-j', u], { maxBuffer: 64 * 1024 * 1024 }, cb);
+    const got = (err, out) => {
       if (err) { cache.delete(u); return reject(err); }
       try { const j = JSON.parse(out); const slim = { url: j.url, duration: j.duration, protocol: j.protocol, http_headers: j.http_headers }; disk[u] = { at: Date.now(), info: slim }; saveDisk(); resolve(slim); } catch (e) { cache.delete(u); reject(e); }
-    });
+    };
+    if (/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(u)) ask(['--no-js-runtimes'], (err, out) => err ? ask([], got) : got(null, out)); else ask([], got);
   });
   cache.set(u, { at: Date.now(), p });
   return p;
 }
-const vcache = new Map();
-const vbad = new Set();
-function getVInfo(u, h, f) {
-  const k = u + '|' + h + '|' + f;
-  const c = vcache.get(k);
-  if (c && Date.now() - c.at < 15 * 60 * 1000) return c.p;
-  const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
-  const p = new Promise((ok, bad) => execFile(YTDLP, ['-q', '--no-playlist', '--no-warnings', '--extractor-args', 'youtube:player_client=android_vr', '-f', fmt + '[vcodec^=avc1]/' + fmt + '/bv*/b', '-j', u], { maxBuffer: 64 * 1024 * 1024 }, (e, out) => {
-    if (e) { vcache.delete(k); return bad(e); }
-    try { const j = JSON.parse(out); ok({ url: j.url, http_headers: j.http_headers, protocol: j.protocol }); } catch (x) { vcache.delete(k); bad(x); }
-  }));
-  vcache.set(k, { at: Date.now(), p });
-  return p;
+// A new link for a song whose link stopped working. Several requests can hit the same dead link: only the first one drops it.
+async function freshInfo(u, bad) {
+  const c = cache.get(u), now = c && await c.p.catch(() => null);
+  if (cache.get(u) === c && (!now || now.url === bad.url)) { cache.delete(u); delete disk[u]; }
+  return getInfo(u);
+}
+// yt-dlp fetches the song itself, for when no direct link works.
+function pipeA(res, u) {
+  res.writeHead(200, { 'Content-Type': 'audio/webm' });
+  const yp = spawn(YTDLP, ['-q', '--no-warnings', '--no-playlist', '-f', FMT, '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  yp.on('error', () => { try { res.end(); } catch (e) {} });
+  yp.stdout.pipe(res);
+  res.on('close', () => stop(yp));
 }
 function pipeV(res, u, h, f) {
   const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
@@ -75,56 +78,7 @@ function pipeV(res, u, h, f) {
   ff.stdout.pipe(res);
   yp.on('error', () => { try { res.end(); } catch (e) {} });
   ff.on('error', () => { try { res.end(); } catch (e) {} });
-  res.on('close', () => { try { process.kill(-yp.pid); } catch (e) { try { yp.kill(); } catch (e2) {} } try { ff.kill(); } catch (e) {} });
-}
-function vproxy(req, res, info, vu, vh, vf) {
-  const _vc = Number(((info.url || '').match(/[?&]clen=(\d+)/) || [])[1]);
-  const _go = n => curlStream(req, res, info, n, () => pipeV(res, vu, vh, vf));
-  if (_vc) return _go(_vc);
-  if (info._cl) return _go(info._cl);
-  const ha = ['-s', '-D', '-', '-o', '/dev/null', '-L', '-r', '0-0'];
-  for (const [k, v] of Object.entries(info.http_headers || {})) ha.push('-H', k + ': ' + v);
-  ha.push(info.url);
-  return execFile('curl', ha, (e, out) => { const m = /content-range:\s*bytes\s+\d+-\d+\/(\d+)/i.exec(out || ''); if (m) { info._cl = +m[1]; return _go(info._cl); } pipeV(res, vu, vh, vf); });
-  const h = Object.assign({}, info.http_headers || {});
-  if (req.headers.range) h.Range = req.headers.range;
-  let cur = null;
-  const go = (u2, n) => {
-    const mod = u2.startsWith('https') ? require('https') : require('http');
-    cur = mod.get(u2, { headers: h }, up => {
-      if (up.statusCode >= 300 && up.statusCode < 400 && up.headers.location && n < 5) { up.resume(); return go(new URL(up.headers.location, u2).href, n + 1); }
-      if (up.statusCode >= 400) { up.resume(); vbad.add(vu); return pipeV(res, vu, vh, vf); }
-      const oh = {};
-      for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (up.headers[k]) oh[k] = up.headers[k];
-      res.writeHead(up.statusCode, oh); up.pipe(res);
-    });
-    cur.on('error', () => { try { res.end(); } catch (e) {} });
-  };
-  go(info.url, 0);
-  res.on('close', () => { try { cur.destroy(); } catch (e) {} });
-}
-function curlStream(req, res, info, cl, fallback) {
-  const CH = 1024 * 1024;
-  let a = 0, b = cl - 1;
-  const m = (req.headers.range || '').match(/bytes=(\d*)-(\d*)/);
-  if (m) { if (m[1] !== '') a = +m[1]; if (m[2] !== '') b = Math.min(+m[2], cl - 1); }
-  if (a >= cl) { res.writeHead(416, { 'Content-Range': 'bytes */' + cl }); return res.end(); }
-  const e = Math.min(b, a + CH - 1);
-  const mime = decodeURIComponent(((info.url.match(/[?&]mime=([^&]+)/) || [])[1]) || 'audio%2Fwebm');
-  const args = ['-s', '-f', '-L'];
-  for (const [k, v] of Object.entries(info.http_headers || {})) args.push('-H', k + ': ' + v);
-  args.push(info.url + (info.url.includes('?') ? '&' : '?') + 'range=' + a + '-' + e);
-  let sent = false, tries = 0, cp = null, dead = false;
-  const head = () => { sent = true; res.writeHead(206, { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Content-Length': e - a + 1, 'Content-Range': 'bytes ' + a + '-' + e + '/' + cl }); };
-  const fail = () => { if (sent) return; if (a === 0) { try { fallback(); } catch (x) {} } else { try { res.writeHead(502); res.end(); } catch (x) {} } };
-  const run = () => {
-    cp = spawn('curl', args, { stdio: ['ignore', 'pipe', 'ignore'] });
-    cp.stdout.on('data', d => { if (!sent) head(); res.write(d); });
-    cp.on('error', fail);
-    cp.on('close', c => { if (dead) return; if (!sent) { if (c === 22 && tries++ < 2) return setTimeout(run, 150); fail(); } else { try { res.end(); } catch (x) {} } });
-  };
-  res.on('close', () => { dead = true; try { cp.kill(); } catch (x) {} });
-  run();
+  res.on('close', () => { stop(yp); try { ff.kill(); } catch (e) {} });
 }
 http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -134,33 +88,16 @@ http.createServer(async (req, res) => {
   if (req.headers['x-sovrn'] !== LKEY) { res.writeHead(403); return res.end(); }
   if (LM.isLocal(u)) return local.serve(req, res, url);
   if (!/^https?:\/\//i.test(u || '')) { res.writeHead(400); return res.end(); }
-  if (url.pathname === '/vi') {
-    getVInfo(u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0).catch(() => {});
-    res.writeHead(204); return res.end();
-  }
-  if (url.pathname === '/v') {
-    if (true) return pipeV(res, u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0);
-    getVInfo(u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0).then(info => {
-      if (!info.url || !/^https?$/.test(info.protocol || '')) { res.writeHead(415); return res.end(); }
-      vproxy(req, res, info, u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0);
-    }).catch(() => { res.writeHead(500); res.end(); });
-    return;
-  }
+  if (url.pathname === '/vi') { res.writeHead(204); return res.end(); }
+  if (url.pathname === '/v') return pipeV(res, u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0);
   try {
     const info = await getInfo(u);
     if (url.pathname === '/i') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ duration: info.duration || 0, direct: !!info.url && /^https?$/.test(info.protocol || '') }));
     }
-    const _cl = Number(((info.url || '').match(/[?&]clen=(\d+)/) || [])[1]);
-    if (info.url && /^https?$/.test(info.protocol || '') && !url.searchParams.get('t') && _cl) {
-      return curlStream(req, res, info, _cl, () => {
-        res.writeHead(200, { 'Content-Type': 'audio/webm' });
-        const yp = spawn(YTDLP, ['-q', '--no-warnings', '--no-playlist', '-f', FMT, '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
-        yp.stdout.pipe(res);
-        res.on('close', () => { try { process.kill(-yp.pid); } catch (e) {} });
-      });
-    }
+    if (info.url && /^https?$/.test(info.protocol || '') && !url.searchParams.get('t') && curlStream.clen(info))
+      return curlStream(req, res, info, { refresh: bad => freshInfo(u, bad), fallback: () => pipeA(res, u) });
     if (info.url && /^https?$/.test(info.protocol || '') && !url.searchParams.get('t')) {
       const h = Object.assign({}, info.http_headers || {});
       if (req.headers.range) h.Range = req.headers.range;
@@ -172,11 +109,7 @@ http.createServer(async (req, res) => {
           if (up.statusCode >= 400) {
             up.resume();
             try { delete disk[u]; cache.delete(u); } catch (e) {}
-            res.writeHead(200, { 'Content-Type': 'audio/webm' });
-            const yp = spawn(YTDLP, ['-q', '--no-warnings', '--no-playlist', '-f', FMT, '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
-            yp.stdout.pipe(res);
-            res.on('close', () => { try { process.kill(-yp.pid); } catch (e) {} });
-            return;
+            return pipeA(res, u);
           }
           const oh = {};
           for (const k of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (up.headers[k]) oh[k] = up.headers[k];
@@ -196,7 +129,8 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'audio/webm' });
     const p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
     p.stdout.pipe(res);
-    res.on('close', () => { try { process.kill(-p.pid); } catch (e) {} });
+    p.on('error', () => { try { res.end(); } catch (e) {} });
+    res.on('close', () => stop(p));
   } catch (e) { res.writeHead(500); res.end(); }
 }).listen(PORT, '127.0.0.1');
 ipcMain.handle('import-pl', async (e, link) => {
