@@ -20,8 +20,20 @@ let disk = {}; try { disk = JSON.parse(fs.readFileSync(CF, 'utf8')); } catch (e)
 let svT = 0;
 function saveDisk() { clearTimeout(svT); svT = setTimeout(() => { try { fs.mkdirSync(path.dirname(CF), { recursive: true }); fs.writeFileSync(CF, JSON.stringify(disk)); } catch (e) {} }, 500); }
 const DTTL = 5 * 3600 * 1000;
+for (const k in disk) if (!disk[k] || !(Date.now() - disk[k].at < DTTL)) delete disk[k]; // links that no longer work
+// Local songs (see local.js). Only SOVRN's own window knows LKEY, so a website cannot read the user's files through this server.
+const LM = require('./local.js'), LKEY = require('crypto').randomBytes(16).toString('hex');
+const local = LM.create({ dir: app.getPath('userData'), musicDir: (() => { try { return app.getPath('music'); } catch (e) { return ''; } })(), ffmpeg: FFMPEG, coverBase: 'http://127.0.0.1:' + PORT + '/cover/' });
+const localList = e => local.scan((n, all) => { if ((n % 10 === 0 || n === all) && !e.sender.isDestroyed()) e.sender.send('local-prog', n, all); }).catch(x => ({ error: x.message, folders: [], songs: [] }));
+ipcMain.handle('local-list', localList);
+ipcMain.handle('local-remove', (e, d) => { local.removeFolder(d); return localList(e); });
+ipcMain.handle('local-add', async e => {
+  const r = await require('electron').dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Choose a music folder', properties: ['openDirectory', 'multiSelections'] });
+  if (!r.canceled) r.filePaths.forEach(local.addFolder);
+  return !r.canceled;
+});
 let _wq=[],_wr=0;
-function warm(urls){for(const u of urls||[]){if(u&&!cache.has(u)&&!(disk[u]&&Date.now()-disk[u].at<DTTL))_wq.push(u)}_wpump()}
+function warm(urls){for(const u of urls||[]){if(u&&!LM.isLocal(u)&&!cache.has(u)&&!(disk[u]&&Date.now()-disk[u].at<DTTL))_wq.push(u)}_wpump()}
 function _wpump(){while(_wr<4&&_wq.length){const u=_wq.shift();_wr++;getInfo(u).catch(()=>{}).finally(()=>{_wr--;_wpump()})}}
 ipcMain.handle('warm',(e,urls)=>{warm(Array.isArray(urls)?urls:[urls]);return 1});
 
@@ -54,7 +66,6 @@ function getVInfo(u, h, f) {
   return p;
 }
 function pipeV(res, u, h, f) {
-  require('fs').appendFileSync('/tmp/sovrn-curl.log', new Date().toISOString().slice(11,23)+' pipeV fallback '+u+'\n');
   const fmt = 'bv*' + (h > 0 ? '[height<=' + h + ']' : '') + (f > 0 ? '[fps<=' + f + ']' : '');
   const yp = spawn(YTDLP, ['-q', '--no-warnings', '--no-playlist', '-f', fmt + '[vcodec^=avc1]/' + fmt + '/bv*', '-o', '-', u], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
   res.writeHead(200, { 'Content-Type': 'video/mp4' });
@@ -110,7 +121,7 @@ function curlStream(req, res, info, cl, fallback) {
     cp = spawn('curl', args, { stdio: ['ignore', 'pipe', 'ignore'] });
     cp.stdout.on('data', d => { if (!sent) head(); res.write(d); });
     cp.on('error', fail);
-    cp.on('close', c => { try { require('fs').appendFileSync('/tmp/sovrn-curl.log', 'curl ' + a + '-' + e + ' exit=' + c + ' try=' + tries + ' sent=' + sent + '\n'); } catch (x) {} if (dead) return; if (!sent) { if (c === 22 && tries++ < 2) return setTimeout(run, 150); fail(); } else { try { res.end(); } catch (x) {} } });
+    cp.on('close', c => { if (dead) return; if (!sent) { if (c === 22 && tries++ < 2) return setTimeout(run, 150); fail(); } else { try { res.end(); } catch (x) {} } });
   };
   res.on('close', () => { dead = true; try { cp.kill(); } catch (x) {} });
   run();
@@ -119,13 +130,15 @@ http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   const url = new URL(req.url, 'http://x');
   const u = url.searchParams.get('u');
-  if (!u) { res.writeHead(400); return res.end(); }
+  if (url.pathname.startsWith('/cover/')) return local.cover(url.pathname.slice(7), res);
+  if (req.headers['x-sovrn'] !== LKEY) { res.writeHead(403); return res.end(); }
+  if (LM.isLocal(u)) return local.serve(req, res, url);
+  if (!/^https?:\/\//i.test(u || '')) { res.writeHead(400); return res.end(); }
   if (url.pathname === '/vi') {
     getVInfo(u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0).catch(() => {});
     res.writeHead(204); return res.end();
   }
   if (url.pathname === '/v') {
-    require('fs').appendFileSync('/tmp/sovrn-curl.log', new Date().toISOString().slice(11,23)+' /v range '+(req.headers.range||'none')+'\n');
     if (true) return pipeV(res, u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0);
     getVInfo(u, Number(url.searchParams.get('h')) || 0, Number(url.searchParams.get('f')) || 0).then(info => {
       if (!info.url || !/^https?$/.test(info.protocol || '')) { res.writeHead(415); return res.end(); }
@@ -199,11 +212,11 @@ ipcMain.handle('import-pl', async (e, link) => {
       const S = require('./search.js');
       for (let i = 0; i < src.length; i += 5) {
         const part = await Promise.all(src.slice(i, i + 5).map(t => S.search((t.title || '') + ' ' + (t.subtitle || ''), 'YouTube Music').then(r => r && r[0]).catch(() => null)));
-        part.forEach(r => { if (r && r.url) tracks.push({ title: r.title, artist: r.artist, thumb: r.thumb, url: r.url, source: r.source }); });
+        okSongs(part).forEach(r => { if (r && r.url) tracks.push({ title: r.title, artist: r.artist, thumb: r.thumb, url: r.url, source: r.source }); });
       }
       try { warm(tracks.map(t => t.url)); } catch (e) {} return { ok: true, name: ent.name || 'Spotify playlist', total: src.length, tracks };
     }
-    if (/youtube\.com|youtu\.be/.test(link)) {
+    if (/^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(link)) {
       const out = await new Promise((ok, bad) => execFile(YTDLP, ['-q', '--no-warnings', '--flat-playlist', '-J', link], { maxBuffer: 128 * 1024 * 1024, timeout: 90000 }, (er, o) => er ? bad(er) : ok(o)));
       const j = JSON.parse(out);
       const tracks = (j.entries || []).filter(x => x && x.id).map(x => ({ title: x.title, artist: (x.uploader || x.channel || '').replace(/ - Topic$/, ''), thumb: 'https://i.ytimg.com/vi/' + x.id + '/mqdefault.jpg', url: 'https://www.youtube.com/watch?v=' + x.id, source: 'YouTube' }));
@@ -230,6 +243,9 @@ ipcMain.handle('artist-img', async (e, name) => {
   } catch (err) { return ''; }
 });
 const scache = new Map();
+// Covers end up inside the page's HTML and CSS, so only plain web addresses get through.
+const okThumb = t => /^https?:\/\/[^\s"'<>\\()]+$/.test(t || '') ? t : '';
+const okSongs = L => (L || []).filter(x => x && /^https?:\/\//i.test(x.url || '')).map(x => Object.assign(x, { thumb: okThumb(x.thumb) }));
 // extra lyrics sources
 const lyrClean=s=>(s||'').replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+(ft\.?|feat\.?|featuring)\s.*$/i,'').replace(/\s*-\s*topic$/i,'').trim();
 const lyrGet=async(u,o={})=>{const r=await fetch(u,{...o,signal:AbortSignal.timeout(7000),headers:{'User-Agent':'Mozilla/5.0',...(o.headers||{})}});if(!r.ok)throw 0;return r};
@@ -254,7 +270,7 @@ ipcMain.handle('search', (e, q, s) => {
   const k = s + '|' + q;
   const c = scache.get(k);
   if (c && Date.now() - c.at < 10 * 60 * 1000) return c.r;
-  return require('./search.js').search(q, s).catch(() => []).then(r => {
+  return require('./search.js').search(q, s).catch(() => []).then(okSongs).then(r => {
     if (r && r.length) { scache.set(k, { at: Date.now(), r }); try { warm(r.slice(0, 10).map(x => x.url)); } catch (e) {} }
     try { (r || []).slice(0, 6).forEach(x => { if (x && x.url) getInfo(x.url).catch(() => {}); }); } catch (x) {}
     return r;
@@ -279,29 +295,20 @@ ipcMain.handle('theme', () => new Promise(r => {
   execFile(os.homedir() + '/jarvis/venv/bin/python', ['-c', code], { timeout: 5000 }, (err, out) => { try { r(JSON.parse(out)); } catch (e) { r(null); } });
 }));
 let tray, win;
+const DESK = require('./desk/main.js');
 app.whenReady().then(() => {
-  const w = new BrowserWindow({ width: 900, height: 640, title: 'SOVRN', ...(process.platform === 'win32' ? { backgroundMaterial: 'acrylic', backgroundColor: '#00000000' } : process.platform === 'darwin' ? { vibrancy: 'under-window', transparent: true, backgroundColor: '#00000000' } : { transparent: true, backgroundColor: '#00000000' }), autoHideMenuBar: true,
+  const w = new BrowserWindow({ width: 900, height: 640, ...DESK.bounds(), show: !DESK.startHidden(), title: 'SOVRN', ...(process.platform === 'win32' ? { backgroundMaterial: 'acrylic', backgroundColor: '#00000000' } : process.platform === 'darwin' ? { vibrancy: 'under-window', transparent: true, backgroundColor: '#00000000' } : { transparent: true, backgroundColor: '#00000000' }), autoHideMenuBar: true,
     icon: path.join(__dirname, 'sovrn-icon.png'), webPreferences: { nodeIntegration: true, contextIsolation: false } });
+  w.webContents.session.webRequest.onBeforeSendHeaders({ urls: ['http://127.0.0.1:' + PORT + '/*'] }, (d, cb) => cb({ requestHeaders: Object.assign(d.requestHeaders, { 'X-Sovrn': LKEY }) }));
   w.loadFile(path.join(__dirname, 'index.html'));
   win = w;
-  w.on('close', e => { if (!app.isQuitting) { e.preventDefault(); w.hide(); } });
+  w.on('close', e => { if (!app.isQuitting && !DESK.conf().closeQuit) { e.preventDefault(); w.hide(); } });
   const show = () => { if (w.isMinimized()) w.restore(); w.show(); w.focus(); };
   const cmd = c => w.webContents.send('tray', c);
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'sovrn-icon.png')).resize({ width: 22, height: 22 }));
-  tray.setToolTip('SOVRN');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Show SOVRN', click: show },
-    { label: 'Hide SOVRN', click: () => w.hide() },
-    { type: 'separator' },
-    { label: 'Play / Pause', click: () => cmd('pp') },
-    { label: 'Next', click: () => cmd('next') },
-    { label: 'Previous', click: () => cmd('prev') },
-    { label: 'Mute / Unmute', click: () => cmd('mute') },
-    { type: 'separator' },
-    { label: 'Quit SOVRN', click: () => { app.isQuitting = true; app.quit(); } }
-  ]));
+  DESK.setup({ win: w, tray, show, local, quit: () => { app.isQuitting = true; app.quit(); } }); // also fills the tray menu
   tray.on('click', () => w.isVisible() ? w.hide() : show());
-  app.on('second-instance', show);
+  app.on('second-instance', (e, argv) => { const c = DESK.cmdOf(argv); if (c === 'mini') w.webContents.send('tray', 'mini'); else if (c) cmd(c); else show(); }); // "sovrn --next" and friends control the running copy
 });
 app.on('before-quit', () => { app.isQuitting = true; });
 app.on('window-all-closed', () => app.quit());
@@ -315,9 +322,13 @@ ipcMain.handle('radio', async (e, id) => { try { if (!/^[\w-]{11}$/.test(id || '
       out.push({ title: (((p.title || {}).runs || [{}])[0] || {}).text || '', artist: (by[0] || {}).text || '', album: '', thumb: th.length ? th[th.length - 1].url : '',
         url: 'https://www.youtube.com/watch?v=' + p.videoId, source: 'YouTube Music', duration: m ? (+m[1] || 0) * 3600 + (+m[2]) * 60 + (+m[3]) : 0 }); return; }
     for (const k in o) walk(o[k]); };
-  walk(j); const s = new Set(); return out.filter(x => !s.has(x.url) && s.add(x.url));
+  walk(j); const s = new Set(); return okSongs(out).filter(x => !s.has(x.url) && s.add(x.url));
 } catch (err) { return []; } });
-;(()=>{const E=require('electron');E.ipcMain.handle('upd-check',async()=>{const cur=E.app.getVersion();try{const r=await fetch('https://api.github.com/repos/Sirovael/SOVRN/releases/latest',{headers:{'User-Agent':'SOVRN','Accept':'application/vnd.github+json'}});const j=await r.json();return {cur,tag:String(j.tag_name||'').replace(/^v/,''),url:j.html_url||'https://github.com/Sirovael/SOVRN/releases'}}catch(e){return {cur,err:String(e)}}});E.ipcMain.handle('upd-open',(e,u)=>{if(/^https:\/\/github\.com\//.test(u))E.shell.openExternal(u)})})();
+;(()=>{const E=require('electron');E.ipcMain.handle('upd-check',async()=>{const cur=E.app.getVersion(),num=v=>String(v||'').replace(/^v/,'').split('.').map(n=>parseInt(n)||0),newer=(x,y)=>{x=num(x);y=num(y);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false};
+try{const r=await fetch('https://api.github.com/repos/Sirovael/SOVRN/releases?per_page=20',{headers:{'User-Agent':'SOVRN','Accept':'application/vnd.github+json'}});if(!r.ok)throw new Error('GitHub answered '+r.status);
+const L=(await r.json()).filter(x=>x&&!x.draft&&!x.prerelease&&/^v?\d+\.\d+/.test(x.tag_name||'')).sort((x,y)=>newer(x.tag_name,y.tag_name)?-1:1),top=L[0]||{},ext=process.platform==='win32'?/\.exe$/i:/\.AppImage$/i;
+return {cur,tag:String(top.tag_name||'').replace(/^v/,''),url:top.html_url||'https://github.com/Sirovael/SOVRN/releases',size:((top.assets||[]).find(x=>ext.test(x.name||''))||{}).size||0,self:process.platform==='win32'&&E.app.isPackaged||!!process.env.APPIMAGE,
+notes:L.filter(x=>newer(x.tag_name,cur)).slice(0,8).map(x=>({v:String(x.tag_name).replace(/^v/,''),at:x.published_at||'',text:String(x.body||'').slice(0,20000)}))}}catch(e){return {cur,err:String(e&&e.message||e)}}});E.ipcMain.handle('upd-open',(e,u)=>{if(/^https:\/\/github\.com\//.test(u))E.shell.openExternal(u)})})();
 ;(()=>{const E=require('electron');let au=null;try{au=require('electron-updater').autoUpdater;au.autoDownload=false;au.autoInstallOnAppQuit=true;}catch(e){}
 E.ipcMain.handle('upd-install',async(ev)=>{if(!au||!(process.platform==='win32'||process.env.APPIMAGE))return {err:'manual'};const send=(t,d)=>{try{ev.sender.send('upd-prog',t,d)}catch(e){}};try{au.removeAllListeners('download-progress');au.on('download-progress',p=>send('p',Math.round(p.percent||0)));const r=await au.checkForUpdates();if(!r||!r.updateInfo)return {err:'none'};await au.downloadUpdate();send('done');setTimeout(()=>{E.app.isQuitting=true;au.quitAndInstall(false,true)},800);return {ok:true}}catch(e){return {err:String(e&&e.message||e)}}});})();
 

@@ -1,4 +1,6 @@
 const { execFile } = require('child_process');
+// The installed app brings its own yt-dlp; the system one is only used when that is missing.
+const YTDLP = (() => { const p = require('path').join(process.resourcesPath || '', 'bin', 'yt-dlp' + (process.platform === 'win32' ? '.exe' : '')); try { return require('fs').existsSync(p) ? p : 'yt-dlp'; } catch (e) { return 'yt-dlp'; } })();
 const SOURCES = ['All', 'YouTube', 'YouTube Music', 'SoundCloud', 'Deezer', 'Apple Music', 'Audius'];
 const UA = { 'User-Agent': 'Mozilla/5.0' };
 async function getJson(url) {
@@ -41,8 +43,8 @@ async function resolved(raw, source) {
   return raw.map((r, i) => ({ ...r, url: urls[i], source })).filter(r => r.url);
 }
 function soundcloud(query) {
-  return new Promise(ok => execFile('yt-dlp', ['--flat-playlist', '--playlist-end', '15', '-J', 'scsearch15:' + query],
-    { timeout: 60000, maxBuffer: 1 << 25 }, (err, out) => {
+  return new Promise(ok => execFile(YTDLP, ['--flat-playlist', '--playlist-end', '15', '-J', 'scsearch15:' + query],
+    { timeout: 60000, maxBuffer: 1 << 25, windowsHide: true }, (err, out) => {
       try {
         ok(JSON.parse(out).entries.map(e => ({ title: e.title || '', artist: e.uploader || '', url: e.url || e.webpage_url,
           source: 'SoundCloud', duration: e.duration || 0, thumb: e.thumbnail || (e.thumbnails || [{}]).slice(-1)[0].url || '' })).filter(e => e.url));
@@ -50,8 +52,8 @@ function soundcloud(query) {
     }));
 }
 function youtube(query) {
-  return new Promise(ok => execFile('yt-dlp', ['--flat-playlist', '--no-warnings', '-J', 'ytsearch15:' + query],
-    { timeout: 60000, maxBuffer: 1 << 25 }, (err, out) => {
+  return new Promise(ok => execFile(YTDLP, ['--flat-playlist', '--no-warnings', '-J', 'ytsearch15:' + query],
+    { timeout: 60000, maxBuffer: 1 << 25, windowsHide: true }, (err, out) => {
       try {
         ok(JSON.parse(out).entries.map(e => ({ title: e.title || '', artist: e.channel || e.uploader || '',
           url: 'https://www.youtube.com/watch?v=' + e.id, source: 'YouTube', duration: e.duration || 0,

@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><title>SOVRN mini</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; script-src-attr 'none'">
+<style>
+:root{--ac:80,96,140;--sf:14,14,22;--fg:255,255,255}
+*{box-sizing:border-box;margin:0;-webkit-user-select:none;user-select:none}
+body{height:100vh;overflow:hidden;color:rgb(var(--fg));font:13px system-ui,sans-serif;background:none}
+#m{position:absolute;inset:0;display:grid;grid-template-columns:100px 1fr;gap:14px;padding:16px;overflow:hidden;border-radius:22px;background:rgb(var(--sf));-webkit-app-region:drag}
+#b{position:absolute;inset:-40px;background:center/cover;filter:blur(30px) saturate(1.5) brightness(.5);opacity:.9}
+#c{position:relative;width:100px;height:100px;border-radius:16px;background:rgba(var(--ac),.5) center/cover;display:grid;place-items:center;font-size:34px;cursor:pointer;-webkit-app-region:no-drag;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+#r{position:relative;min-width:0;display:flex;flex-direction:column}
+.x{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#t{font-size:15px;font-weight:700;padding-right:22px}#a{opacity:.75;margin-top:1px}#l{margin-top:auto;font-weight:600;min-height:17px;color:rgb(var(--fg));opacity:.95}
+#k{display:flex;align-items:center;gap:4px;margin:2px 0 6px -7px;-webkit-app-region:no-drag}
+button{all:unset;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;cursor:pointer;opacity:.85}
+button:hover{background:rgba(255,255,255,.16);opacity:1}button:focus-visible{outline:2px solid rgb(var(--fg))}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#like.on svg{fill:currentColor}#like{margin-left:auto}
+#p{height:5px;border-radius:5px;background:rgba(255,255,255,.25);cursor:pointer;-webkit-app-region:no-drag;position:relative}#p::before{content:"";position:absolute;inset:-7px 0}
+#f{height:100%;width:0;border-radius:5px;background:rgb(var(--fg))}
+#z{position:absolute;right:8px;top:8px;width:22px;height:22px;font-size:12px;-webkit-app-region:no-drag}
+/* the Serpantinum design: a turning disc, square buttons, the accent on the line */
+.serp #m{border-radius:calc(min(var(--r,10px),24px)*1.4);corner-shape:var(--cs,round)}.serp body{font-family:var(--ff,system-ui)}
+.serp #b{opacity:.45}.serp #c{border-radius:50%;box-shadow:0 0 0 3px rgb(var(--ac));animation:turn 25s linear infinite}.serp:not(.go) #c{animation-play-state:paused}
+.serp #c::after{content:"";position:absolute;inset:36%;border-radius:50%;background:radial-gradient(circle closest-side,#0b0d10 0 25%,var(--s0) 27% 72%,rgb(var(--sf)) 74%)}
+.serp button{border-radius:min(var(--r,10px),16px);background:color-mix(in srgb,var(--s0) 75%,transparent);opacity:1;transition:color .15s,scale .25s cubic-bezier(.22,1,.36,1)}.serp #k{margin-left:0;gap:6px}
+.serp button:hover{color:rgb(var(--ac));scale:1.04}.serp button:active{scale:.94}.serp #like.on{color:rgb(var(--ac))}.serp #pp svg,.serp #prev svg,.serp #next svg{fill:currentColor}
+.serp #f{background:rgb(var(--ac))}@keyframes turn{to{rotate:360deg}}@media (prefers-reduced-motion:reduce){.serp #c{animation:none}}
+</style></head><body>
+<div id="m"><div id="b"></div><div id="c" title="Open SOVRN">♫</div><div id="r"><div id="t" class="x">Nothing playing</div><div id="a" class="x"></div><div id="l" class="x"></div>
+<div id="k"><button id="prev" title="Previous"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5.500v13L9 12z"/></svg></button><button id="pp" title="Play or pause"></button><button id="next" title="Next"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5.500v13L15 12z"/></svg></button><button id="like" title="Like"><svg viewBox="0 0 24 24"><path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/></svg></button></div>
+<div id="p"><div id="f"></div></div></div><button id="z" title="Close">✕</button></div>
+<script>
+const $ = i => document.getElementById(i), PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
+$('pp').innerHTML = PLAY; let th = null, pl = null;
+window.sovrn.now(n => {
+  $('t').textContent = n.title || 'Nothing playing'; $('a').textContent = n.artist || ''; $('l').textContent = n.line || '';
+  if (n.thumb !== th) { th = n.thumb; const u = /^(https?|file):[^"\\]+$/.test(th || '') ? 'url("' + th + '")' : ''; $('c').style.backgroundImage = $('b').style.backgroundImage = u; $('c').textContent = u ? '' : '♫'; }
+  if (n.playing !== pl) { pl = n.playing; $('pp').innerHTML = pl ? PAUSE : PLAY; }
+  $('like').classList.toggle('on', !!n.liked); $('f').style.width = (n.at * 100 || 0) + '%';
+  const h = document.documentElement; h.classList.toggle('serp', !!n.serp); h.classList.toggle('go', !!n.playing);
+  if (n.serp) for (const [k, ok] of [['s0', /^(#[0-9a-f]{6}|color-mix\([\w\s,.%()#-]+\))$/i], ['r', /^[\d.]+px$/], ['cs', /^(round|squircle|bevel|scoop|notch)$/], ['ff', /^["\w\s.,-]+$/]]) if (ok.test(n[k] || '')) h.style.setProperty('--' + k, n[k]);
+  for (const k of ['ac', 'sf', 'fg']) if (/^\d+,\s?\d+,\s?\d+$/.test(n[k] || '')) document.documentElement.style.setProperty('--' + k, n[k]);
+});
+for (const c of ['pp', 'next', 'prev', 'like']) $(c).onclick = () => window.sovrn.cmd(c);
+$('c').onclick = () => window.sovrn.cmd('show'); $('z').onclick = () => window.sovrn.cmd('close');
+$('p').onclick = e => { const r = $('p').getBoundingClientRect(); window.sovrn.cmd('seek', (e.clientX - r.left) / r.width); };
+addEventListener('wheel', e => window.sovrn.cmd(e.deltaY < 0 ? 'volup' : 'voldown'));
+addEventListener('keydown', e => { if (e.key === 'Escape') window.sovrn.cmd('close'); else if (e.key === ' ') { e.preventDefault(); window.sovrn.cmd('pp'); } });
+</script></body></html>
