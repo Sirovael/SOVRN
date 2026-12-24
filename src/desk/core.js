@@ -24,7 +24,7 @@
   ]);
 
   add('shape', 'Corners', [
-    { k: 'round', t: 'range', n: 'Curve', d: 100, a: 0, z: 400, s: 5, u: '%', h: '100% is like your desktop.' },
+    { k: 'round', t: 'range', n: 'Curve', d: 160, a: 0, z: 400, s: 5, u: '%', h: '100% is like your desktop.' },
     { k: 'cs', t: 'pick', n: 'How corners are cut', d: 'round', o: [['round', 'Round'], ['squircle', 'Smooth'], ['bevel', 'Cut off'], ['scoop', 'Scooped'], ['notch', 'Notched']], serp: 1 },
     { k: 'rPan', t: 'range', n: 'Panels', d: -1, a: -1, z: 60, u: 'px', zero: 'Same', serp: 1 },
     { k: 'rBtn', t: 'range', n: 'Buttons', d: -1, a: -1, z: 30, u: 'px', zero: 'Same', serp: 1 },
@@ -107,7 +107,7 @@
     { k: 'tFont', t: 'font', n: 'Home title', d: '' },
   ]);
   add('text', 'Size and shape', [
-    { k: 'zoom', t: 'range', n: 'Size of everything', d: 100, a: 60, z: 180, s: 5, u: '%' },
+    { k: 'zoom', t: 'range', n: 'Size of everything', d: 85, a: 60, z: 180, s: 5, u: '%' },
     { k: 'hSize', t: 'range', n: 'Section headings', d: 19, a: 14, z: 60, u: 'px' },
     { k: 'track', t: 'range', n: 'Letter spacing', d: 0, a: -1, z: 5, s: 0.1, u: 'px' },
     { k: 'wave', t: 'toggle', n: 'Wavy headings', d: false },
@@ -159,7 +159,7 @@
     { k: 'ctl', t: 'items', n: 'Middle buttons', d: all(CTL), o: CTL, keep: ['pp'] },
     { k: 'icons', t: 'items', n: 'Next to the song name', d: all(ICONS), o: ICONS },
     { k: 'ctlSz', t: 'range', n: 'Button size', d: 100, a: 70, z: 150, u: '%' },
-    { k: 'pp', t: 'pick', n: 'Play button', d: 'line', o: [['line', 'Outline'], ['fill', 'Filled'], ['ac', 'Accent circle'], ['fg', 'Solid circle']] },
+    { k: 'pp', t: 'pick', n: 'Play button', d: 'ac', o: [['line', 'Outline'], ['fill', 'Filled'], ['ac', 'Accent circle'], ['fg', 'Solid circle']] },
     { k: 'showArtist', t: 'toggle', n: 'Artist name', d: true },
     { k: 'showEq', t: 'toggle', n: 'Equalizer button', d: true },
     { k: 'showQ', t: 'toggle', n: 'Queue button', d: true },
@@ -201,7 +201,7 @@
     { k: 'lyCol', t: 'pick', n: 'Current line', d: 'ac', o: [['fg', 'Text'], ['ac', 'Accent'], ['mix', 'Blend'], ['custom', 'My own']] },
     { k: 'lyC', t: 'colour', n: 'Line colour', d: '#ffe27a', if: ['lyCol', 'custom'] },
     { k: 'lyDim', t: 'range', n: 'Other lines', d: 40, a: 5, z: 100, u: '%' },
-    { k: 'lyPop', t: 'range', n: 'Current line grows', d: 100, a: 92, z: 150, u: '%' },
+    { k: 'lyPop', t: 'range', n: 'Current line grows', d: 99, a: 92, z: 150, u: '%' },
     { k: 'lyCase', t: 'pick', n: 'Letters', d: 'none', o: [['none', 'As written'], ['lowercase', 'all small'], ['uppercase', 'ALL BIG']] },
   ]);
   add('lyrics', 'Page', [
@@ -215,7 +215,7 @@
 
   add('vis', 'Style', [
     { k: 'vis', t: 'pick', n: 'Shape', d: 99, o: VIS.map(v => [v[0], v[1]]), big: 1 },
-    { k: 'vCol', t: 'pick', n: 'Colour', d: 'fg', o: [['fg', 'Text'], ['ac', 'Accent'], ['mix', 'Two colours'], ['cover', 'Song cover'], ['rain', 'Rainbow']] },
+    { k: 'vCol', t: 'pick', n: 'Colour', d: 'ac', o: [['fg', 'Text'], ['ac', 'Accent'], ['mix', 'Two colours'], ['cover', 'Song cover'], ['rain', 'Rainbow']] },
     { k: 'v1', t: 'colour', n: 'First colour', d: '#ff5fa2', if: ['vCol', 'mix'] },
     { k: 'v2', t: 'colour', n: 'Second colour', d: '#5fd4ff', if: ['vCol', 'mix'] },
   ]);
@@ -227,7 +227,7 @@
     { k: 'vRes', t: 'pick', n: 'Detail', d: 'norm', o: [['low', 'Chunky'], ['norm', 'Normal'], ['high', 'Fine']] },
     { k: 'vW', t: 'range', n: 'Width', d: 86, a: 30, z: 100, u: '%' },
     { k: 'vOp', t: 'range', n: 'Strength', d: 100, a: 10, z: 100, u: '%' },
-    { k: 'vFps', t: 'pick', n: 'Frame rate', d: 60, o: [[30, '30'], [60, '60'], [0, 'As fast as the screen']], h: 'Lower uses less of your PC.' },
+    { k: 'vFps', t: 'pick', n: 'Frame rate', d: 0, o: [[30, '30'], [60, '60'], [0, 'As fast as the screen']], h: 'Lower uses less of your PC.' },
   ]);
 
   add('vis', 'Disc', [
@@ -252,7 +252,7 @@
   ]);
 
   add('sound', 'Between songs', [
-    { k: 'xf', t: 'range', n: 'Crossfade', d: 4, a: 0, z: 15, u: ' s', zero: 'Off', beh: 1, h: 'One song blends into the next.' },
+    { k: 'xf', t: 'range', n: 'Crossfade', d: 10, a: 0, z: 15, u: ' s', zero: 'Off', beh: 1, h: 'One song blends into the next.' },
     { k: 'xfSkip', t: 'toggle', n: 'Also when I skip or pick a song', d: true, beh: 1, not: ['xf', 0] },
     { k: 'pf', t: 'toggle', n: 'Fade when pausing', d: false, beh: 1 },
   ]);
@@ -307,9 +307,12 @@
   const BY = {}; D.forEach(x => { BY[x.k] = x; });
   const DEF = () => { const o = {}; D.forEach(x => { o[x.k] = typeof x.d === 'object' ? JSON.parse(JSON.stringify(x.d)) : x.d; }); return o; };
   // The Classic design is the one SOVRN had first. These are its own defaults, where they differ.
-  const CLASSIC = { skin: 'classic', tint: 22, hSize: 27, wave: true, shape: false, sideBox: false, barR: 36, pg: 'line', pgCol: 'fg', tSize: 44, tAlign: 'center', lyCol: 'fg', lyDim: 30, lyPop: 104, vis: 4, intro: false };
+  const CLASSIC = { skin: 'classic', round: 100, pp: 'line', vCol: 'fg', tint: 22, hSize: 27, wave: true, shape: false, sideBox: false, barR: 36, pg: 'line', pgCol: 'fg', tSize: 44, tAlign: 'center', lyCol: 'fg', lyDim: 30, lyPop: 104, vis: 4, intro: false };
   /** The value a setting has when nobody touched it, for the design in use. */
   const base = (k, skin) => skin === 'classic' && k in CLASSIC ? CLASSIC[k] : BY[k].d;
+  // The values some defaults had up to 1.4.0. The style sheets are still drawn with them, so a rule is needed whenever a setting differs from these.
+  const WAS = { round: 100, pp: 'line', lyPop: 100, vCol: 'fg', vFps: 60 }, SHEET = Object.assign({ zoom: 100 }, WAS);
+  const drawn = (k, skin) => !(skin === 'classic' && k in CLASSIC) && k in SHEET ? SHEET[k] : base(k, skin);
   /** What has to change to move to the other design: only settings nobody touched. */
   function reskin(s, skin) { const o = { skin }; for (const k in CLASSIC) if (k !== 'skin' && same(s[k], base(k, s.skin))) o[k] = base(k, skin); return o; }
   /** Settings saved before there were two designs. Untouched ones move to the new design, the rest stays as chosen. */
@@ -373,8 +376,9 @@
   /** Shared themes may come from strangers: their CSS must not load anything from the internet. */
   const safeCss = t => String(t || '').replace(/\\/g, '').replace(/@import[^;]*;?/gi, '').replace(/(url|image-set|src)\((?!\s*["']?\s*(data:image\/|#))[^)]*\)/gi, 'none').replace(/<\/?style/gi, '');
   /** What a saved theme keeps. It always names its design, so themes from before there were two can be told apart. */
-  const lookOf = (s, keys) => Object.assign({ skin: s.skin }, diff(s, keys || LOOK));
-  const oldLook = l => l && !l.skin ? Object.assign({}, CLASSIC, l) : l;
+  // A saved look holds only what differs from the defaults. New looks always name the defaults that changed after 1.4.0, and older looks get the values they were made with.
+  const lookOf = (s, keys) => { const o = Object.assign({ skin: s.skin }, diff(s, keys || LOOK)); for (const k in WAS) o[k] = s[k]; return o; };
+  const oldLook = l => l && !l.skin ? Object.assign({}, WAS, CLASSIC, l) : l ? Object.assign({}, WAS, l) : l;
   const pack = (s, name) => ({ sovrnTheme: 1, name: String(name || 'My theme').slice(0, 40), look: lookOf(s, LOOK.filter(k => k !== 'bgImg' && k !== 'bgVid')) });
   const toCode = (s, name) => 'SOVRN1.' + Buffer.from(JSON.stringify(pack(s, name)), 'utf8').toString('base64url');
   function fromCode(t) {
@@ -407,7 +411,7 @@
 
   /** All settings as one stylesheet. env.cover is "r,g,b" of the current song's cover. */
   function css(s, env) {
-    env = env || {}; const o = [], serp = s.skin !== 'classic', ch = k => !same(s[k], base(k, s.skin)), R = 'html.st ';
+    env = env || {}; const o = [], serp = s.skin !== 'classic', ch = k => !same(s[k], drawn(k, s.skin)), R = 'html.st ';
     const p = (sel, body) => o.push(sel.split(',').map(x => R + x.trim()).join(',') + '{' + body.replace(/;/g, '!important;').replace(/([^;])$/, '$1!important') + '}');
     const v = {};
     if (s.acMode === 'custom') v['--ac'] = rgb(s.ac).join(','); else if (s.acMode === 'cover' && env.cover) v['--ac'] = env.cover;
@@ -674,6 +678,6 @@
     return (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.metaKey ? 'Super+' : '') + k;
   }
 
-  const api = { TABS, DEFS: D, BY, LOOK, CLASSIC, base, reskin, upgrade, lookOf, oldLook, important, PRESETS, VIS, SIDE, HOME, ICONS, CTL, EL, defaults: DEF, clean, clean1, diff, shown, on, css, pack, toCode, fromCode, safeCss, random, combo, rgb, hex, lum, same, validSel: s => SEL.test(s) };
+  const api = { TABS, DEFS: D, BY, LOOK, CLASSIC, SHEET, base, reskin, upgrade, lookOf, oldLook, important, PRESETS, VIS, SIDE, HOME, ICONS, CTL, EL, defaults: DEF, clean, clean1, diff, shown, on, css, pack, toCode, fromCode, safeCss, random, combo, rgb, hex, lum, same, validSel: s => SEL.test(s) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SovrnCore = api;
 })(this);

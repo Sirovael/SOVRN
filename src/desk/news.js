@@ -3,6 +3,7 @@
 (function () {
   // What changed in each version, newest first. Shown once after updating, and from Settings > About.
   const NEWS = [
+    { v: '1.4.1', notes: [['New normal settings', ['Rounder corners, a slightly smaller size, a filled play button, a 10 second crossfade, the Bass equalizer and centred lyrics', 'Settings you changed yourself stay as they are']]] },
     { v: '1.4.0', notes: [
       ['Your account', ['Log in with an email and your playlists, likes, history and settings are the same on every PC', 'Changes save by themselves, also after you were offline', 'Songs from your PC, background pictures and window settings stay on that PC', 'Settings > Account: save now, change password, log out or delete everything']]] },
     { v: '1.3.1', notes: [['Fixed', ['If the next song could not be opened, SOVRN kept asking for it. Now it asks once', 'Crossfade no longer repeats the start of a song on sources that cannot jump']]] },

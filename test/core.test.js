@@ -2,10 +2,19 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const C = require('../src/desk/core.js');
 
-test('untouched settings add no CSS', () => { assert.equal(C.css(C.defaults()), ''); });
+const plain = o => Object.assign(C.defaults(), C.SHEET, o); // what the style sheets are drawn with
+test('the values of the style sheets add no CSS, the defaults that differ from them do', () => {
+  assert.equal(C.css(plain()), '');
+  const css = C.css(C.defaults()); assert.match(css, /--rk:1\.6/); assert.match(css, /zoom:0\.85/); assert.match(css, /#pp\{background:rgb\(var\(--ac\)\)/); assert.notEqual(C.css(plain({ lyPop: C.BY.lyPop.d })), '');
+});
+test('looks saved before the defaults changed keep their shape, new ones name every value', () => {
+  const old = C.fromCode(JSON.stringify({ sovrnTheme: 1, name: 'x', look: { skin: 'serp', hSize: 40 } })).look; assert.equal(old.round, 100); assert.equal(old.pp, 'line'); assert.equal(old.hSize, 40);
+  for (const look of [{ skin: 'classic', hSize: 40 }, { hSize: 40 }]) { const l = C.fromCode(JSON.stringify({ sovrnTheme: 1, name: 'x', look })).look; assert.equal(l.round, 100); assert.equal(l.vCol, 'fg'); assert.equal(l.vFps, 60); }
+  const now = C.fromCode(C.toCode(C.defaults(), 'y')).look; assert.equal(now.round, C.BY.round.d); assert.equal(now.pp, C.BY.pp.d); assert.equal(now.vFps, C.BY.vFps.d);
+});
 
 test('both designs add no CSS while nothing is changed, and moving between them keeps your own choices', () => {
-  assert.equal(C.css(C.clean(C.CLASSIC)), '');
+  assert.equal(C.css(Object.assign(C.clean(C.CLASSIC), { zoom: 100 })), '');
   const s = C.defaults(); s.hSize = 40; // chosen by hand
   const c = Object.assign({}, s, C.reskin(s, 'classic')); assert.equal(c.skin, 'classic'); assert.equal(c.barR, C.CLASSIC.barR); assert.equal(c.hSize, 40);
   assert.deepEqual(Object.assign({}, c, C.reskin(c, 'serp')), s);
@@ -47,7 +56,7 @@ test('every setting has a tab, a name and a default that survives cleaning', () 
 
 test('bad values fall back to safe ones', () => {
   const s = C.clean({ ac: 'red;}body{display:none', barH: 9999, bg: 'nope', logo: 'yes', font: 'x";}*{display:none}', zoom: 'abc', sideIt: 'home', els: { 'a{}b': { hide: true }, '.row': { op: 500, hide: 'yes', col: 'url(x)' } } });
-  assert.equal(s.ac, '#8b7cf6'); assert.equal(s.barH, 150); assert.equal(s.bg, 'glass'); assert.equal(s.logo, true); assert.equal(s.font, ''); assert.equal(s.zoom, 100);
+  assert.equal(s.ac, '#8b7cf6'); assert.equal(s.barH, 150); assert.equal(s.bg, 'glass'); assert.equal(s.logo, true); assert.equal(s.font, ''); assert.equal(s.zoom, C.BY.zoom.d);
   assert.deepEqual(s.sideIt, C.BY.sideIt.d); assert.deepEqual(s.els, { '.row': { op: 100 } });
   assert.deepEqual(C.clean(null), C.defaults());
 });
@@ -96,15 +105,15 @@ test('shape settings: each one changes something, Classic hides and ignores thos
   const drawn = ['shape', 'shAct', 'shV', 'flL', 'flV', 'dRing', 'dSide', 'dPop', 'pgAn', 'flash', 'pop']; // read by serp.js, not CSS
   for (const d of C.DEFS.filter(x => x.serp)) {
     const v = d.t === 'toggle' ? !d.d : d.t === 'pick' ? d.o.find(o => o[0] !== d.d)[0] : d.d === d.z ? d.a : d.z;
-    const s = C.defaults(); s[d.k] = v; if (d.k === 'edgeCol') s.edge = 2;
+    const s = plain(); s[d.k] = v; if (d.k === 'edgeCol') s.edge = 2;
     if (!drawn.includes(d.k)) assert.notEqual(C.css(s), '', d.k);
     assert.ok(!C.shown(d, Object.assign(C.defaults(), C.CLASSIC)), d.k);
-    const c = Object.assign(C.defaults(), C.CLASSIC, { [d.k]: v }); if (d.k !== 'wOp') assert.equal(C.css(c), '', d.k + ' in Classic');
+    const c = plain(Object.assign({}, C.CLASSIC, { [d.k]: v })); if (d.k !== 'wOp') assert.equal(C.css(c), '', d.k + ' in Classic');
   }
 });
 
 test('corners: "Same" adds nothing, small buttons stay buttons, the old bar corner follows the panels', () => {
-  const css = o => C.css(Object.assign(C.defaults(), o));
+  const css = o => C.css(plain(o));
   assert.equal(css({ rPan: -1, rBtn: -1, barR: -1 }), ''); assert.match(css({ rPan: 0 }), /--Rp:0px/); assert.match(css({ barR: 0 }), /#left[^}]*border-radius:0px/);
   assert.match(css({ cs: 'scoop' }), /--cs:scoop!important;--Rb:min\(var\(--R\),7px\)/); assert.match(css({ cs: 'scoop', rBtn: 20 }), /--Rb:20px/); assert.doesNotMatch(css({ cs: 'squircle' }), /--Rb/);
   assert.equal(C.clean(C.upgrade({ skin: 'serp', barR: 10 })).barR, -1); assert.equal(C.clean(C.upgrade({ skin: 'serp', barR: 24 })).barR, 24); assert.equal(C.clean(C.upgrade({ skin: 'serp', barR: 10, cs: 'round' })).barR, 10);
