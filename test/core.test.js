@@ -116,6 +116,7 @@ test('release notes from GitHub become plain text groups', () => {
   assert.deepEqual(N.parse('- one\n- **two** with `code`\n\nAlso new: see https://x.y/z'), [['', ['one', 'two with code', 'Also new: see https://x.y/z']]]);
   assert.deepEqual(N.parse('## What is new in 1.1.4\r\n\r\n- a [link](https://x.y)\r\n\r\n> [!IMPORTANT]\r\n> warning\r\n\r\n### Fixes\r\n1. b\r\n---'), [['', ['a link']], ['Fixes', ['b']]]);
   assert.deepEqual(N.parse('- <img src=x onerror=alert(1)>hi ![p](https://x.y/p.png)'), [['', ['hi']]]); assert.deepEqual(N.parse(''), []); assert.deepEqual(N.parse(null), []); assert.deepEqual(N.parse('snake_case_name stays'), [['', ['snake_case_name stays']]]);
+  const i = N.NEWS.findIndex(n => n.v === '1.3.1'); assert.deepEqual(N.since(i, '1.3.0'), N.NEWS[i].notes); assert.deepEqual(N.since(i, null).map(g => g[0]).slice(0, 2), ['1.3.1, Fixed', '1.3.0, A new look']); assert.ok(!N.since(i, null).some(g => /1\.2\.0/.test(g[0])));
   assert.equal(N.size(191276247), '182 MB'); assert.equal(N.size(0), '');
   for (const n of N.NEWS) { assert.match(n.v, /^\d+\.\d+\.\d+$/); for (const [h, l] of n.notes) { assert.equal(typeof h, 'string'); assert.ok(l.length); } }
 });

@@ -48,7 +48,7 @@
   function deck(at, s) {
     const c = window._vctx, el = new Audio(), g = c.createGain(); el.crossOrigin = 'anonymous'; el.preload = 'auto'; g.gain.value = 0; const node = c.createMediaElementSource(el); node.connect(g); g.connect(window._eqF[0]);
     const t = { el, g, node, s, of: s.src, at: s.direct ? at : Math.floor(at), seekable: s.direct, live: true, top: 1 }; el.onerror = () => { t.bad = true; if (T === t) T = null; end(t); };
-    if (s.direct) { el.onloadedmetadata = () => { el.currentTime = t.at; }; el.src = t.of; } else el.src = s.base + '&t=' + t.at; // streams that cannot jump start at the right second instead
+    if (s.direct) { el.onloadedmetadata = () => { const z = el.seekable; if (z.length && z.end(z.length - 1) > t.at - .5) el.currentTime = t.at; else { el.onloadedmetadata = null; t.seekable = false; t.at = Math.floor(t.at); el.src = s.base + '&t=' + t.at; } }; el.src = t.of; } else el.src = s.base + '&t=' + t.at; // streams that cannot jump start at the right second instead
     return t;
   }
   const like = t => { const e = t.el; e.preservesPitch = au.preservesPitch; e.volume = au.volume; e.muted = au.muted; e.playbackRate = au.playbackRate; };
@@ -97,7 +97,7 @@
   let warm = ''; const keep = [];
   async function ready(u) { // so that the next song starts at once
     if (!u || warm === u) return; warm = u; const q = 'http://127.0.0.1:' + PORT + '/', e = encodeURIComponent(u);
-    try { const j = /^file:/i.test(u) ? { direct: true } : await (await fetch(q + 'i?u=' + e)).json(); if (warm !== u || !j.direct) return; const a = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.muted = true; a.src = q + '?u=' + e; keep.push(a); while (keep.length > 1) { const o = keep.shift(); o.removeAttribute('src'); o.load(); } } catch (x) { warm = ''; }
+    try { const j = /^file:/i.test(u) ? { direct: true } : await (await fetch(q + 'i?u=' + e)).json(); if (warm !== u || !j.direct) return; const a = new Audio(); a.crossOrigin = 'anonymous'; a.preload = 'auto'; a.muted = true; a.src = q + '?u=' + e; keep.push(a); while (keep.length > 1) { const o = keep.shift(); o.removeAttribute('src'); o.load(); } } catch (x) {} // one try per song: asking again and again makes sites block the listener
   }
   async function tick() {
     let x = S().xf; const s = here(); if (!x || busy || W || T || M || !(total(s) > 8) || !able()) { if (P && (!x || P.of !== s.src)) { end(P); P = null; } return; }

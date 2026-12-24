@@ -3,6 +3,7 @@
 (function () {
   // What changed in each version, newest first. Shown once after updating, and from Settings > About.
   const NEWS = [
+    { v: '1.3.1', notes: [['Fixed', ['If the next song could not be opened, SOVRN kept asking for it. Now it asks once', 'Crossfade no longer repeats the start of a song on sources that cannot jump']]] },
     { v: '1.3.0', notes: [
       ['A new look', ['The whole app now matches the Serpantinum desktop: colours, font, corners and motion', 'A loading shape that spins and turns into other shapes', 'A turning disc on Home and on the lyrics page that moves with the music', 'The first look is still there as the Classic theme']],
       ['Make it yours', ['Settings for nearly everything: colours, backgrounds, fonts, layout, player bar, lyrics, visualizers and motion', 'A Shape page: curve of the whole app, corner styles, spacing, outlines and loading animations', 'Pick and edit: point at any part and change it', 'Save your own themes and share them as a code']],
@@ -23,8 +24,10 @@
     }
     return out.filter(x => x[1].length).slice(0, 12);
   }
+  /** Notes of version number i and everything newer than `from`, so nobody misses a version. */
+  function since(i, from) { let j = NEWS.findIndex(n => n.v === from); if (j < 0) j = NEWS.findIndex(n => n.v === '1.2.0'); const L = NEWS.slice(i, j > i ? j : i + 1); return L.length < 2 ? L[0].notes : L.flatMap(n => n.notes.map(([h, t], k) => [k ? h : n.v + (h ? ', ' + h : ''), t])); }
   const size = n => n > 0 ? Math.round(n / 1048576) + ' MB' : '';
-  if (typeof module !== 'undefined' && module.exports && typeof window === 'undefined') { module.exports = { NEWS, parse, size }; return; }
+  if (typeof module !== 'undefined' && module.exports && typeof window === 'undefined') { module.exports = { NEWS, parse, size, since }; return; }
   if (process.platform === 'android' || !window.Studio) return;
 
   const { ipcRenderer } = require('electron'), St = window.Studio, mk = St.mk, root = document.documentElement, SEEN = 'sovrnUpdSeen', LAST = 'sovrnNews', $id = i => document.getElementById(i);
@@ -64,7 +67,7 @@
   /** "This is new." v: a version, or nothing for the newest one */
   function news(v) {
     const i = Math.max(0, NEWS.findIndex(n => n.v === v)), n = NEWS[i], from = localStorage.getItem('sovrnFrom') || (NEWS[i + 1] || {}).v;
-    open({ title: "What's new", v: n.v, old: from && from !== n.v ? 'Before this: ' + from : '', groups: n.notes, foot: '', buttons: [['Close', close, true]] });
+    open({ title: "What's new", v: n.v, old: from && from !== n.v ? 'Before this: ' + from : '', groups: since(i, localStorage.getItem('sovrnFrom')), foot: '', buttons: [['Close', close, true]] });
   }
 
   const dot = y => { const g = $id('gear'); if (g) g.classList.toggle('upd', !!y); };
