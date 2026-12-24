@@ -306,6 +306,7 @@ app.whenReady().then(() => {
   const show = () => { if (w.isMinimized()) w.restore(); w.show(); w.focus(); };
   const cmd = c => w.webContents.send('tray', c);
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'sovrn-icon.png')).resize({ width: 22, height: 22 }));
+  require('./account/main.js').setup({ win: w });
   DESK.setup({ win: w, tray, show, local, quit: () => { app.isQuitting = true; app.quit(); } }); // also fills the tray menu
   tray.on('click', () => w.isVisible() ? w.hide() : show());
   app.on('second-instance', (e, argv) => { const c = DESK.cmdOf(argv); if (c === 'mini') w.webContents.send('tray', 'mini'); else if (c) cmd(c); else show(); }); // "sovrn --next" and friends control the running copy

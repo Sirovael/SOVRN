@@ -150,6 +150,8 @@ function setup({ win, tray, show, local, quit }) {
     return backups();
   });
   ipcMain.handle('backup-before', (e, text) => { try { writeSafe(path.join(BK(), 'before-restore.json'), String(text)); return true; } catch (x) { return false; } });
+  // The library of whoever used this PC before. Every switch gets its own file, and the page clears nothing unless this says true.
+  ipcMain.handle('backup-person', (e, text) => { try { writeSafe(path.join(BK(), 'other-person-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'), String(text)); return true; } catch (x) { console.error('backup failed:', x.message); return false; } });
   ipcMain.handle('backup-read', (e, n) => BN.test(n) ? fs.promises.readFile(path.join(BK(), n), 'utf8') : null);
   ipcMain.handle('open-folder', async (e, what) => { const p = { data: dir(), backups: BK() }[what]; if (!p) return; fs.mkdirSync(p, { recursive: true }); return shell.openPath(p); });
   ipcMain.handle('copy', (e, t) => clipboard.writeText(String(t))); ipcMain.handle('paste', () => clipboard.readText());

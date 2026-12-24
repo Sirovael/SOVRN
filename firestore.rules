@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each person reaches only their own library, and only after confirming the email address.
+    function me(uid) { return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true; }
+    match /users/{uid} {
+      allow read, delete: if me(uid);
+      allow create, update: if me(uid) && request.resource.data.keys().hasOnly(['v', 'rev', 'at', 'device', 'parts']);
+      match /parts/{part} {
+        allow read, delete: if me(uid);
+        allow create, update: if me(uid) && part.matches('^(lib|log|set)_[0-7]$') && request.resource.data.keys().hasOnly(['b']);
+      }
+    }
+  }
+}

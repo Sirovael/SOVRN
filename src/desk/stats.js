@@ -49,7 +49,7 @@
   }
 
   function count() {
-    const now = Date.now(), from = range === 'all' ? 0 : dayOf(now - (+range - 1) * DAY), log = rd('sovrnLog', []).filter(x => x && x.title && (range === 'all' || (x.ts && x.ts >= from))), dated = log.filter(x => x.ts), songs = new Map(), artists = new Map();
+    const now = Date.now(), from = range === 'all' ? 0 : dayOf(now - (+range - 1) * DAY), log = rd('sovrnLog', []).filter(x => x && x.title && (range === 'all' || (x.ts && x.ts >= from))), dated = log.filter(x => x.ts > 1e12), songs = new Map(), artists = new Map();
     log.forEach(x => { const by = (x.artist || '').replace(/ - Topic$/, ''), k = (x.title + '|' + by).toLowerCase(), s = songs.get(k) || { name: x.title, by, n: 0, x }; s.n++; s.x = x; s.thumb = x.thumb || s.thumb; songs.set(k, s); if (by) { const a = artists.get(by.toLowerCase()) || { name: by, n: 0 }; a.n++; a.thumb = x.thumb || a.thumb; artists.set(by.toLowerCase(), a); } });
     const top = m => [...m.values()].sort((a, c) => c.n - a.n), days = new Map(), hour = Array(24).fill(0), week = Array(7).fill(0); dated.forEach(x => { const d = new Date(x.ts), k = dayOf(x.ts); days.set(k, (days.get(k) || 0) + 1); hour[d.getHours()]++; week[(d.getDay() + 6) % 7]++; });
     let best = 0, run = 0, prev = 0; [...days.keys()].sort((a, c) => a - c).forEach(k => { run = prev && nextDay(prev) === k ? run + 1 : 1; prev = k; best = Math.max(best, run); }); const live = prev && (prev === dayOf(now) || nextDay(prev) === dayOf(now)) ? run : 0;

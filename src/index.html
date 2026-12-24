@@ -420,10 +420,10 @@ function prv(){if(au.currentTime>3){seek(0);return}
 $('next').onclick=()=>nxt(false);$('prev').onclick=prv;au.onended=()=>nxt(true);ui()})();
 
 (function(){const K='sovrnFav';let fav=JSON.parse(localStorage.getItem(K)||'[]');
-const sv=()=>localStorage.setItem(K,JSON.stringify(fav));
+const sv=()=>localStorage.setItem(K,JSON.stringify(fav));const ld=()=>{try{fav=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}};
 const cur=()=>list[idx];
-function upd(){const x=cur();$('fav').classList.toggle('on',!!x&&fav.some(f=>f.url===x.url))}
-$('fav').onclick=()=>{const x=cur();if(!x)return;const i=fav.findIndex(f=>f.url===x.url);if(i>=0)fav.splice(i,1);else fav.push({title:x.title,artist:x.artist,thumb:x.thumb,url:x.url,source:x.source});sv();upd()};
+function upd(){ld();const x=cur();$('fav').classList.toggle('on',!!x&&fav.some(f=>f.url===x.url))}
+$('fav').onclick=()=>{ld();const x=cur();if(!x)return;const i=fav.findIndex(f=>f.url===x.url);if(i>=0)fav.splice(i,1);else fav.push({title:x.title,artist:x.artist,thumb:x.thumb,url:x.url,source:x.source});sv();upd()};
 const op=play;play=function(i){op(i);upd()};
 $('home').onclick=()=>{$('q').value='';$('res').style.display='none';$('lyr').style.display=''};
 $('pls').onclick=()=>{const r=$('res');r.innerHTML='';r.style.display='block';$('lyr').style.display='none';
@@ -784,7 +784,7 @@ fill('hs2',cur?[card(cur.title,cur.artist+' · you',cur.thumb,()=>{})]:[],'Nothi
 const seen=new Set(),rec=[];for(let i=L.length-1;i>=0&&rec.length<15;i--){if(seen.has(L[i].url))continue;seen.add(L[i].url);rec.push(L[i])}
 fill('hs3',rec.map((x,i)=>card(x.title,x.artist,x.thumb,()=>playList(rec,i))),'Songs you play will show up here.');
 // most listened
-const ml=uniq(L.filter(x=>x&&x.ts)).sort((a,b)=>b.n-a.n).slice(0,15);
+const ml=uniq(L.filter(x=>x&&x.ts>1e12)).sort((a,b)=>b.n-a.n).slice(0,15);
 fill('hs4',ml.map((x,i)=>card(x.title,x.artist+' · '+x.n+'x',x.thumb,()=>playList(ml,i))),'Your most played songs in SOVRN will show here.');
 // saved
 const sv=F.filter(x=>x&&x.url);
@@ -1981,5 +1981,5 @@ function addSetting(){const sp=document.getElementById('sp'),pr=document.getElem
 setInterval(addSetting,1500);
 })();</script>
 <script src="local-page.js"></script>
-<link rel="stylesheet" href="desk/desk.css"><script src="desk/studio.js"></script><script src="desk/serp.js"></script><script src="desk/sound.js"></script><script src="desk/more.js"></script><script src="desk/stats.js"></script><script src="desk/news.js"></script>
+<link rel="stylesheet" href="desk/desk.css"><script src="desk/studio.js"></script><script src="desk/serp.js"></script><script src="desk/sound.js"></script><script src="desk/more.js"></script><script src="desk/stats.js"></script><script src="desk/news.js"></script><script src="account/sync.js"></script><script src="desk/account.js"></script>
 </body></html>

@@ -143,7 +143,7 @@ flowchart LR
     G -.-> I[Lyrics · EQ · Visualizer]
 ```
 
-No account, no server of ours in the middle. SOVRN talks to the music sources directly from your computer.
+SOVRN talks to the music sources directly from your computer. Your account only keeps your library in step between your PCs; no music goes through it.
 
 <img src="assets/divider.svg" width="100%">
 
@@ -199,8 +199,9 @@ To update: `git pull` and `npm install` inside the folder, and keep yt-dlp up to
 
 ## 🛡️ Privacy
 
-- Your liked songs, playlists, history and settings are stored **only on your computer**.
-- No accounts, no analytics, no ads.
+- You log in with an email address, so your playlists, likes, history and settings are the same on every PC.
+- No analytics, no ads, nothing is sold or shared.
+- Settings > Account > Delete account removes everything saved with it.
 - **Private listening** in Settings keeps your plays out of Most listened.
 
 ## 🧩 Problems?
@@ -232,7 +233,19 @@ Windows installers are built from this repository by GitHub Actions. Only builds
 
 ### Privacy policy
 
-SOVRN does not collect or send any personal data. It only connects to the music, lyrics and artwork services you search or play from, and to GitHub to check for new versions. Your library, history and settings stay on your computer.
+A new install of SOVRN asks you to make an account. It is used for one thing: keeping your library the same on every PC you log in on. If you used SOVRN before accounts existed, you can choose Later and everything stays on your computer.
+
+**Saved with your account**, in Google Firebase: your email address, your password (Firebase keeps only a scrambled form of it), playlists, liked songs, saved mixes, songs and videos you played and when, listening time per day, recent searches, themes and settings.
+
+Your library is stored in London. Google handles the login itself and may process your email address in the United States.
+
+**Never sent:** music files, names and folders of songs from your PC, background pictures and videos.
+
+Other SOVRN users cannot see your library. It is not end-to-end encrypted, so whoever runs the SOVRN project on Firebase could technically open it. It is not used for ads or statistics and is not sold or shared.
+
+Settings > Account > Delete account removes your account and everything saved with it. Copies on your own PCs stay until you delete them.
+
+Apart from that SOVRN connects to the music, lyrics and artwork services you search or play from, and to GitHub to check for new versions.
 
 ## 📜 License
 

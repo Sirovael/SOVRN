@@ -5,7 +5,7 @@
   const TABS = [
     ['themes', 'Themes'], ['shape', 'Shape'], ['colour', 'Colours'], ['bg', 'Background'], ['text', 'Text'], ['layout', 'Layout'], ['bar', 'Player bar'],
     ['home', 'Home'], ['lyrics', 'Lyrics'], ['vis', 'Visualizer'], ['motion', 'Motion'], ['edit', 'Pick and edit'],
-    ['sound', 'Sound'], ['play', 'Playback'], ['keys', 'Shortcuts'], ['app', 'App'], ['backup', 'Backup'], ['about', 'About'],
+    ['sound', 'Sound'], ['play', 'Playback'], ['keys', 'Shortcuts'], ['app', 'App'], ['acct', 'Account'], ['backup', 'Backup'], ['about', 'About'],
   ];
   const HOME = [['hsP', 'Your playlists'], ['hs0', 'Your mixes'], ['hs1', 'Top albums'], ['hs3', 'Jump back in'], ['hs4', 'Most listened of all time'], ['hs5', 'Your favorites']];
   const SIDE = [['home', 'Home'], ['srchbtn', 'Search'], ['pls', 'Playlists'], ['locbtn', 'Local songs'], ['ytrec', 'Recommended'], ['statbtn', 'Your stats']];
